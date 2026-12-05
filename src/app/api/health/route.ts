@@ -1,30 +1,31 @@
-import { pool } from "@/lib/db";
+import { NextResponse } from "next/server";
+import { query } from "@/lib/db";
+import { isGoogleCalendarConfigured } from "@/lib/google-calendar";
+import { isStripeConfigured } from "@/lib/stripe";
+import { getTelegramBotUsername, isTelegramConfigured } from "@/lib/telegram";
 
-/** GET /api/health -> stato dell'app e del database (non espone mai la connection string). */
 export async function GET() {
-  const url = process.env.DATABASE_URL;
-  const config = {
-    databaseUrlSet: Boolean(url),
-    databaseHost: url ? safeHost(url) : null,
-    stripe: Boolean(process.env.STRIPE_SECRET_KEY),
-    stripeWebhook: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
-  };
   try {
-    const { rows } = await pool.query("SELECT count(*)::int AS slots FROM slots");
-    return Response.json({ ok: true, db: "ok", slots: rows[0].slots, ...config });
+    const { rows } = await query<{ now: string }>("SELECT NOW()::text AS now");
+    return NextResponse.json({
+      ok: true,
+      db: "connected",
+      timestamp: rows[0]?.now,
+      integrations: {
+        stripe: isStripeConfigured() ? "stripe_test" : "local_simulator",
+        telegram: isTelegramConfigured(),
+        telegramBotUsername: getTelegramBotUsername(),
+        googleCalendar: isGoogleCalendarConfigured(),
+      },
+    });
   } catch (err) {
-    const e = err as { code?: string; message?: string };
-    return Response.json(
-      { ok: false, db: "error", code: e.code ?? null, error: (e.message ?? "").replace(/postgres(ql)?:\/\/\S+/g, "[url]"), ...config },
-      { status: 503 },
+    return NextResponse.json(
+      {
+        ok: false,
+        db: "error",
+        error: err instanceof Error ? err.message : "Database unreachable",
+      },
+      { status: 503 }
     );
-  }
-}
-
-function safeHost(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return "URL non valida";
   }
 }

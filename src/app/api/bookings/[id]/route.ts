@@ -1,21 +1,61 @@
-import type { NextRequest } from "next/server";
-import { pool } from "@/lib/db";
-import { getBookingDetails } from "@/lib/bookings";
-import { apiError } from "@/lib/http";
+import { NextResponse } from "next/server";
+import { getEnrichedBooking, releaseBookingSlot } from "@/lib/booking-service";
+import { query } from "@/lib/db";
+import { buildGoogleCalendarWebUrl } from "@/lib/google-calendar";
+import { getTelegramDeepLink, isTelegramConfigured } from "@/lib/telegram";
 
-/** GET /api/bookings/:id -> stato della prenotazione (la pagina di successo fa polling finché arriva il webhook). */
-export async function GET(_req: NextRequest, ctx: RouteContext<"/api/bookings/[id]">) {
-  const id = Number((await ctx.params).id);
-  if (!Number.isInteger(id)) return apiError(400, "INVALID_ID", "Prenotazione non valida.");
-  const status = await pool.query<{ status: string }>("SELECT status FROM bookings WHERE id = $1", [id]);
-  if (status.rowCount === 0) return apiError(404, "NOT_FOUND", "Prenotazione non trovata.");
-  const d = await getBookingDetails(pool, id);
-  return Response.json({
-    status: status.rows[0].status,
-    subject: d?.subject,
-    tutorName: d?.tutorName,
-    startAt: d?.startAt,
-    endAt: d?.endAt,
-    priceCents: d?.priceCents,
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const booking = await getEnrichedBooking(id);
+
+  if (!booking) {
+    return NextResponse.json(
+      { error: "BOOKING_NOT_FOUND", message: "Prenotazione non trovata." },
+      { status: 404 }
+    );
+  }
+
+  const { rows: notifications } = await query(
+    `SELECT id, channel, kind, recipient, status, detail, created_at
+     FROM notification_logs
+     WHERE booking_id = $1
+     ORDER BY created_at DESC`,
+    [id]
+  );
+
+  const googleCalendarWebUrl = buildGoogleCalendarWebUrl({
+    subject: booking.subject,
+    title: booking.title,
+    tutorName: booking.tutor_name,
+    location: booking.location,
+    startTime: booking.start_time,
+    endTime: booking.end_time,
   });
+
+  return NextResponse.json({
+    booking,
+    notifications,
+    links: {
+      googleCalendarWebUrl,
+      icsUrl: `/api/bookings/${booking.id}/ics`,
+      telegramDeepLink: getTelegramDeepLink(booking.telegram_link_token),
+      telegramConfigured: isTelegramConfigured(),
+    },
+  });
+}
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const result = await releaseBookingSlot(id, {
+    status: "CANCELLED",
+    reason: "Pagamento annullato dallo studente.",
+  });
+
+  return NextResponse.json(result);
 }

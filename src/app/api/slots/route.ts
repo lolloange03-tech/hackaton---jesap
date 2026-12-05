@@ -1,58 +1,167 @@
-import type { NextRequest } from "next/server";
-import { pool } from "@/lib/db";
-import { upsertUser } from "@/lib/bookings";
-import { apiError, isEmail, nonEmpty } from "@/lib/http";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { query, releaseExpiredHolds } from "@/lib/db";
 
-/** GET /api/slots -> slot prenotabili (liberi o con hold scaduto), futuri, in ordine di data. */
-export async function GET(req: NextRequest) {
-  const subject = req.nextUrl.searchParams.get("subject");
-  const { rows } = await pool.query(
-    `SELECT s.id, s.subject, s.start_at, s.end_at, s.price_cents, t.name AS tutor_name
-       FROM slots s JOIN users t ON t.id = s.tutor_id
-      WHERE s.start_at > now()
-        AND (s.status = 'available' OR (s.status = 'held' AND s.held_until < now()))
-        AND ($1::text IS NULL OR s.subject ILIKE '%' || $1 || '%')
-      ORDER BY s.start_at
-      LIMIT 200`,
-    [subject],
-  );
-  return Response.json({
-    slots: rows.map((r) => ({
-      id: Number(r.id),
-      subject: r.subject,
-      startAt: r.start_at,
-      endAt: r.end_at,
-      priceCents: r.price_cents,
-      tutorName: r.tutor_name,
-    })),
-  });
+const createSlotSchema = z.object({
+  tutorId: z.string().uuid("Tutor non valido"),
+  subject: z.string().trim().min(2, "Inserisci la materia").max(100),
+  title: z.string().trim().max(180).optional().default(""),
+  mode: z.enum(["ONLINE", "IN_PERSON"]).default("ONLINE"),
+  location: z.string().trim().max(180).optional(),
+  startTime: z.string().datetime({ offset: true, message: "Data/ora inizio non valida" }),
+  endTime: z.string().datetime({ offset: true, message: "Data/ora fine non valida" }),
+  priceCents: z.number().int().min(100, "Prezzo minimo €1,00").max(50000, "Prezzo massimo €500,00"),
+});
+
+export async function GET(req: Request) {
+  try {
+    await releaseExpiredHolds();
+
+    const { searchParams } = new URL(req.url);
+    const subject = searchParams.get("subject")?.trim();
+    const mode = searchParams.get("mode")?.trim();
+    const tutorId = searchParams.get("tutorId")?.trim();
+    const includeAll = searchParams.get("includeAll") === "true";
+    const q = searchParams.get("q")?.trim();
+
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+
+    if (!includeAll) {
+      conditions.push(`s.status = 'AVAILABLE'`);
+      conditions.push(`s.start_time > NOW() - INTERVAL '15 minutes'`);
+    }
+
+    if (tutorId) {
+      params.push(tutorId);
+      conditions.push(`s.tutor_id = $${params.length}`);
+    }
+
+    if (subject && subject !== "ALL") {
+      params.push(subject);
+      conditions.push(`s.subject = $${params.length}`);
+    }
+
+    if (mode && (mode === "ONLINE" || mode === "IN_PERSON")) {
+      params.push(mode);
+      conditions.push(`s.mode = $${params.length}`);
+    }
+
+    if (q) {
+      params.push(`%${q}%`);
+      const p = `$${params.length}`;
+      conditions.push(
+        `(s.subject ILIKE ${p} OR s.title ILIKE ${p} OR t.name ILIKE ${p} OR t.degree ILIKE ${p})`
+      );
+    }
+
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+    const { rows } = await query(
+      `
+      SELECT
+        s.id,
+        s.tutor_id,
+        s.subject,
+        s.title,
+        s.mode,
+        s.location,
+        s.start_time,
+        s.end_time,
+        s.price_cents,
+        s.status,
+        s.held_until,
+        s.created_at,
+        t.name AS tutor_name,
+        t.email AS tutor_email,
+        t.university AS tutor_university,
+        t.degree AS tutor_degree,
+        t.bio AS tutor_bio,
+        t.avatar_color AS tutor_avatar_color,
+        (t.google_access_token IS NOT NULL OR t.google_refresh_token IS NOT NULL) AS tutor_google_connected,
+        (t.telegram_chat_id IS NOT NULL) AS tutor_telegram_connected
+      FROM slots s
+      JOIN tutors t ON t.id = s.tutor_id
+      ${where}
+      ORDER BY s.start_time ASC
+      `,
+      params
+    );
+
+    const { rows: subjectRows } = await query<{ subject: string }>(
+      `SELECT DISTINCT subject FROM slots WHERE status = 'AVAILABLE' ORDER BY subject ASC`
+    );
+
+    return NextResponse.json({
+      slots: rows,
+      subjects: subjectRows.map((r) => r.subject),
+    });
+  } catch (err) {
+    console.error("GET /api/slots error:", err);
+    return NextResponse.json(
+      { error: "INTERNAL_ERROR", message: "Impossibile caricare gli slot disponibili" },
+      { status: 500 }
+    );
+  }
 }
 
-/**
- * POST /api/slots -> il tutor pubblica uno slot.
- * Body: { tutorName, tutorEmail, subject, startAt (ISO), endAt (ISO), priceCents }
- */
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => null);
-  if (!body) return apiError(400, "INVALID_JSON", "Richiesta non valida.");
-  const { tutorName, tutorEmail, subject, startAt, endAt, priceCents } = body;
+  try {
+    const body = await req.json();
+    const parsed = createSlotSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message ?? "Dati dello slot non validi",
+        },
+        { status: 400 }
+      );
+    }
 
-  if (!nonEmpty(tutorName) || !isEmail(tutorEmail))
-    return apiError(400, "INVALID_TUTOR", "Inserisci nome ed email validi.");
-  if (!nonEmpty(subject)) return apiError(400, "INVALID_SUBJECT", "Indica la materia.");
-  const start = new Date(startAt);
-  const end = new Date(endAt);
-  if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start)
-    return apiError(400, "INVALID_DATES", "L'orario di fine deve essere dopo quello di inizio.");
-  if (start <= new Date()) return apiError(400, "PAST_SLOT", "Lo slot deve essere nel futuro.");
-  if (!Number.isInteger(priceCents) || priceCents < 50)
-    return apiError(400, "INVALID_PRICE", "Il prezzo minimo è 0,50 €.");
+    const { tutorId, subject, title, mode, startTime, endTime, priceCents } = parsed.data;
+    const start = new Date(startTime);
+    const end = new Date(endTime);
 
-  const tutorId = await upsertUser(pool, tutorName, tutorEmail);
-  const { rows } = await pool.query(
-    `INSERT INTO slots (tutor_id, subject, start_at, end_at, price_cents)
-     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [tutorId, subject.trim(), start, end, priceCents],
-  );
-  return Response.json({ id: Number(rows[0].id) }, { status: 201 });
+    if (end.getTime() <= start.getTime()) {
+      return NextResponse.json(
+        {
+          error: "INVALID_TIME_RANGE",
+          message: "L'orario di fine deve essere successivo all'orario di inizio.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const location =
+      parsed.data.location?.trim() ||
+      (mode === "ONLINE"
+        ? "Google Meet (link automatico dopo conferma)"
+        : "Biblioteca Universitaria — Sapienza");
+
+    const { rows: tutorCheck } = await query(`SELECT id FROM tutors WHERE id = $1`, [tutorId]);
+    if (tutorCheck.length === 0) {
+      return NextResponse.json(
+        { error: "TUTOR_NOT_FOUND", message: "Tutor non trovato." },
+        { status: 404 }
+      );
+    }
+
+    const { rows } = await query(
+      `
+      INSERT INTO slots (tutor_id, subject, title, mode, location, start_time, end_time, price_cents)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      RETURNING *
+      `,
+      [tutorId, subject, title, mode, location, start.toISOString(), end.toISOString(), priceCents]
+    );
+
+    return NextResponse.json({ slot: rows[0] }, { status: 201 });
+  } catch (err) {
+    console.error("POST /api/slots error:", err);
+    return NextResponse.json(
+      { error: "INTERNAL_ERROR", message: "Impossibile creare lo slot" },
+      { status: 500 }
+    );
+  }
 }

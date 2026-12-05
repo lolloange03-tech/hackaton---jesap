@@ -1,32 +1,27 @@
 @AGENTS.md
 
-# Progetto: piattaforma di tutoring peer-to-peer (Hackathon JESAP, 5 dicembre 2026)
+# PeerStudy: tutoring peer-to-peer (Hackathon JESAP, 5 dicembre 2026)
 
-Il tutor pubblica slot, lo studente prenota e paga (Stripe test mode), conferma e promemoria
-partono in automatico. Consegna alle 17:30, demo live alle 17:30-18:30.
+Il tutor pubblica slot, lo studente prenota e paga (Stripe test mode, oppure il simulatore integrato se
+`STRIPE_SECRET_KEY` è vuota), conferma e promemoria partono in automatico (email/Telegram), con Google Calendar.
+Consegna alle 17:30. App online: https://hackaton-jesap.vercel.app (stato: `/api/health`).
 
-## Chi sta lavorando
-Il team è di 3 persone con ruoli fissi. **All'inizio di ogni sessione chiedi all'utente se è A, B o C**
-(se non l'ha già detto) e leggi la sua guida:
-- A, backend, infrastruttura, concorrenza, pitch: [docs/team/A-backend.md](docs/team/A-backend.md)
-- B, pagamenti e integrazioni (Stripe, email, Telegram, Calendar): [docs/team/B-pagamenti.md](docs/team/B-pagamenti.md)
-- C, frontend, UX, landing, dashboard tutor: [docs/team/C-frontend.md](docs/team/C-frontend.md)
-- Regole comuni: [docs/team/00-COMUNE.md](docs/team/00-COMUNE.md)
-
-Il contratto (stati, API, formato errori, casi d'errore) è nel [README.md](README.md). Rispettalo.
+## Struttura
+- Logica di prenotazione, anti double-booking e conferma idempotente: [src/lib/booking-service.ts](src/lib/booking-service.ts)
+- Database: [db/schema.sql](db/schema.sql) (applicato da [db/seed.ts](db/seed.ts)), connessione in [src/lib/db.ts](src/lib/db.ts)
+- Stripe: [src/lib/stripe.ts](src/lib/stripe.ts), webhook [src/app/api/webhooks/stripe](src/app/api/webhooks/stripe/route.ts), verifica [verify-payment](src/app/api/bookings/[id]/verify-payment/route.ts)
+- Telegram: [src/lib/telegram.ts](src/lib/telegram.ts), [src/app/api/webhooks/telegram](src/app/api/webhooks/telegram/route.ts)
+- Google Calendar: [src/lib/google-calendar.ts](src/lib/google-calendar.ts), [src/app/api/google](src/app/api/google/)
+- Promemoria: [src/app/api/reminders/run](src/app/api/reminders/run/route.ts) (invio di massa protetto da `CRON_SECRET`)
+- UI: [src/components](src/components/), [src/app](src/app/)
+- Test: `npm run test:concurrency` (20 richieste parallele) e `npm run test:robustness`, con `TEST_BASE_URL=...`
 
 ## Regole per Claude
-- Modifica solo i file del ruolo dell'utente (elencati nella sua guida). Se serve toccare un file
-  di un altro ruolo, fermati e dì all'utente cosa chiedere al collega.
-- Lo schema del DB ([db/schema.sql](db/schema.sql)) lo modifica solo A. Le modifiche devono restare
-  idempotenti (`IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`).
-- Non cambiare la logica anti double-booking in [src/lib/bookings.ts](src/lib/bookings.ts) senza rilanciare
-  `npm run test:load` (deve dare `{ '201': 1, '409': 19 }`).
-- Mai segreti nel codice o nei commit: solo `process.env.X`, e ogni nuova variabile va aggiunta (vuota)
-  a [.env.example](.env.example).
-- Messaggi all'utente finale in italiano, chiari, e per le API il formato `{ error, message }`
-  (helper `apiError` in [src/lib/http.ts](src/lib/http.ts)).
-- Prima di ogni commit: `npm run lint && npm run typecheck`. Commit piccoli, messaggi in italiano
-  che dicono cosa fa il cambiamento.
-- Non installare pacchetti senza dirlo all'utente (deve avvisare il team: `package-lock.json` crea conflitti).
-- Tempo limitato: preferisci la soluzione più semplice che funziona nella demo live.
+- Lavora sul branch dell'utente, mai direttamente su `main`: il merge su `main` lo fa solo A
+  (vedi [docs/team/00-COMUNE.md](docs/team/00-COMUNE.md)), altrimenti Vercel blocca il deploy.
+- Non cambiare la logica anti double-booking in booking-service.ts senza rilanciare `npm run test:concurrency`.
+- Lo schema del DB si cambia solo d'accordo con A e deve restare idempotente (`IF NOT EXISTS`).
+- Mai segreti nel codice o nei commit: solo `process.env.X`, e ogni nuova variabile va in `.env.example`, vuota.
+- Messaggi all'utente in italiano e chiari. Prima del commit: `npm run lint` e `npm run build`.
+- Non installare pacchetti senza dirlo all'utente (`package-lock.json` crea conflitti).
+- Tempo limitato: preferisci la soluzione più semplice che funziona nella demo dal vivo.

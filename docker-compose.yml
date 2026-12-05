@@ -5,6 +5,6 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: tutoring
+      POSTGRES_DB: peer_tutoring
     ports:
       - "5432:5432"

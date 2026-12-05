@@ -1,40 +1,27 @@
 # 00 · Regole comuni (leggetelo tutti e tre)
 
-## Come usare le guide con Claude Code
-1. Aprite la cartella della repo in VS Code e avviate Claude Code nel terminale (`claude`).
-2. Primo messaggio: **"Sono B. Leggi docs/team/B-pagamenti.md e facciamo il passo 1."**
-   (sostituite con la vostra lettera e la vostra guida).
-3. Andate **un passo alla volta**. Ogni passo ha:
-   - **Prompt per Claude**: da incollare così com'è;
-   - **Verifica**: cosa controllare voi con i vostri occhi prima di andare avanti;
-   - **Commit**: il messaggio da usare.
-4. Se un passo si blocca per più di 20 minuti, scrivetelo nel gruppo e passate al successivo.
+## Decisione delle 14:00: il prodotto è PeerStudy (l'app di Francesco)
+Su `main` c'è ora PeerStudy: l'app di Francesco unita allo storico del team. Lo scheletro iniziale resta solo nella storia git.
+Le vecchie guide A/B/C (`docs/team/A-*.md` ecc.) sono state tolte perché indicavano file che non esistono più.
+Con Claude Code: aprite la repo e descrivete il vostro compito; [CLAUDE.md](../../CLAUDE.md) gli spiega la struttura.
 
-## Preparazione (B e C; A ce l'ha già)
+## Preparazione
 ```bash
-git clone https://github.com/<utente>/<repo>.git
-cd <repo>
+git checkout main && git pull
 npm install
-cp .env.example .env.local
-docker compose up -d        # serve Docker Desktop acceso
-npm run db:migrate
-npm run db:seed
-npm run dev                 # apri http://localhost:3000
+cp .env.example .env.local     # DATABASE_URL=postgresql://postgres:postgres@localhost:5432/peer_tutoring
+docker compose up -d           # Postgres locale (database peer_tutoring)
+npx tsx --env-file=.env.local db/seed.ts   # applica lo schema e crea tutor e slot demo
+npm run dev
 ```
-Senza Docker: chiedete ad A una connection string Neon di sviluppo e mettetela in `DATABASE_URL`
-dentro `.env.local`.
+Con `STRIPE_SECRET_KEY` vuota l'app usa il **simulatore di pagamento** integrato.
 
-Con `STRIPE_SECRET_KEY` vuota l'app è in **mock mode**: il pagamento viene simulato. A e C lavorano
-così tutto il giorno; le chiavi Stripe servono solo a B e alla versione online.
-
-## Chi tocca cosa
-| Ruolo | File |
+## Chi fa cosa (dalle 14:30)
+| Ruolo | Compito |
 |---|---|
-| A | `db/`, `scripts/`, `src/lib/db.ts`, `src/lib/bookings.ts`, `src/app/api/slots/`, `src/app/api/tutor/`, `src/app/api/cron/` |
-| B | `src/lib/stripe.ts`, `src/lib/notify.ts`, `src/app/api/bookings/`, `src/app/api/stripe/`, `src/app/api/telegram/`, `src/lib/telegram.ts`, `src/lib/calendar.ts` |
-| C | `src/app/page.tsx`, `src/app/prenota/`, `src/app/tutor/`, `src/app/booking/`, `src/components/`, `src/app/globals.css`, `src/app/layout.tsx`, `public/` |
-
-Serve modificare un file di un altro? Chiedetelo nel gruppo. Lo schema del database lo cambia solo A.
+| A | Merge su `main`, deploy, database Neon, variabili su Vercel, test online, promemoria via cron, pitch |
+| B | Provare con le chiavi **vere**: Stripe (carta ok/rifiutata, webhook), bot Telegram, Google Calendar. Passa le chiavi ad A **in privato** |
+| C (Francesco) | Rifinitura UX e design, landing, test di usabilità cronometrato, screenshot per il pitch |
 
 ## Git
 ```bash
