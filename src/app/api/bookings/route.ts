@@ -5,6 +5,7 @@ import { releaseBookingSlot } from "@/lib/booking-service";
 import { query, withTransaction } from "@/lib/db";
 import { formatSlotRange } from "@/lib/format";
 import { getAppUrl, getStripe, isStripeConfigured } from "@/lib/stripe";
+import { requireSlotOwner, requireTutor } from "@/lib/tutor-auth";
 
 const createBookingSchema = z.object({
   slotId: z.string().uuid("ID slot non valido"),
@@ -37,6 +38,10 @@ export async function GET(req: Request) {
         { status: 400 }
       );
     }
+
+    // Solo il tutor proprietario (o la modalità demo) può vedere i dati degli studenti
+    const denied = tutorId ? requireTutor(req, tutorId) : await requireSlotOwner(req, slotId!);
+    if (denied) return denied;
 
     const conditions: string[] = [];
     const params: unknown[] = [];

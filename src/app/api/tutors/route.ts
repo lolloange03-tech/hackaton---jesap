@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { query } from "@/lib/db";
+import { getAppUrl } from "@/lib/stripe";
 import { getTelegramDeepLink } from "@/lib/telegram";
+import {
+  buildTutorAccessLink,
+  getSessionTutorId,
+  isDemoMode,
+  isTutorAuthConfigured,
+  requireTutor,
+  setTutorSessionCookie,
+} from "@/lib/tutor-auth";
 
 const createTutorSchema = z.object({
   name: z.string().trim().min(2, "Inserisci il nome del tutor").max(120),
@@ -20,7 +29,7 @@ const patchTutorSchema = z.object({
 
 const AVATAR_COLORS = ["#4F46E5", "#0D9488", "#D97706", "#7C3AED", "#E11D48", "#2563EB"];
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const { rows } = await query<{
       id: string;
@@ -52,15 +61,37 @@ export async function GET() {
       ORDER BY t.created_at ASC
     `);
 
-    const tutors = rows.map((t) => ({
-      ...t,
-      telegram_deep_link: getTelegramDeepLink(t.telegram_link_token),
-      // Nomi usati dalla Dashboard Tutor (TutorSummary): senza questi le metriche risultavano vuote / "NaN €"
-      available_slots: t.available_slots_count,
-      confirmed_bookings: t.confirmed_bookings_count,
-      total_revenue_cents: t.revenue_cents,
-      telegram_connected: Boolean(t.telegram_chat_id),
-    }));
+    const demo = isDemoMode();
+    const sessionTutorId = getSessionTutorId(req);
+    const appUrl = getAppUrl(req);
+
+    const tutors = rows.map((t) => {
+      // Dati privati (token Telegram, chat ID, incassi) solo a chi può gestire il tutor
+      const { telegram_link_token, telegram_chat_id, revenue_cents, ...publicFields } = t;
+      const isOwner = t.id === sessionTutorId;
+      const canManage = demo || isOwner;
+
+      const base = {
+        ...publicFields,
+        // Nomi usati dalla Dashboard Tutor (TutorSummary): senza questi le metriche risultavano vuote / "NaN €"
+        available_slots: t.available_slots_count,
+        confirmed_bookings: t.confirmed_bookings_count,
+        telegram_connected: Boolean(telegram_chat_id),
+        can_manage: canManage,
+      };
+      if (!canManage) return base;
+
+      return {
+        ...base,
+        telegram_chat_id,
+        telegram_link_token,
+        telegram_deep_link: getTelegramDeepLink(telegram_link_token),
+        revenue_cents,
+        total_revenue_cents: revenue_cents,
+        // Il link di accesso si mostra solo al tutor stesso (mai in modalità demo a tutti)
+        access_link: isOwner ? buildTutorAccessLink(appUrl, t.id) : null,
+      };
+    });
 
     return NextResponse.json({ tutors });
   } catch (err) {
@@ -83,6 +114,16 @@ export async function POST(req: Request) {
       );
     }
 
+    if (!isDemoMode() && !isTutorAuthConfigured()) {
+      return NextResponse.json(
+        {
+          error: "TUTOR_AUTH_NOT_CONFIGURED",
+          message: "Accesso tutor non configurato: imposta TUTOR_AUTH_SECRET sul server.",
+        },
+        { status: 503 }
+      );
+    }
+
     const color = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
     const { name, email, university, degree, bio, subjects } = parsed.data;
 
@@ -95,7 +136,14 @@ export async function POST(req: Request) {
       [name, email.toLowerCase(), university, degree, bio, subjects, color]
     );
 
-    return NextResponse.json({ tutor: rows[0] }, { status: 201 });
+    // Chi crea il profilo viene collegato subito come quel tutor e riceve il suo link personale
+    const tutorId = (rows[0] as { id: string }).id;
+    const res = NextResponse.json(
+      { tutor: rows[0], accessLink: buildTutorAccessLink(getAppUrl(req), tutorId) },
+      { status: 201 }
+    );
+    setTutorSessionCookie(res, tutorId);
+    return res;
   } catch (err: unknown) {
     const pgErr = err as { code?: string };
     if (pgErr?.code === "23505") {
@@ -118,6 +166,9 @@ export async function PATCH(req: Request) {
     }
 
     const { tutorId, telegramChatId, disconnectGoogle } = parsed.data;
+
+    const denied = requireTutor(req, tutorId);
+    if (denied) return denied;
 
     if (disconnectGoogle) {
       await query(

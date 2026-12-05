@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { query, releaseExpiredHolds } from "@/lib/db";
+import { requireSlotOwner } from "@/lib/tutor-auth";
 
 export async function GET(
   _req: Request,
@@ -28,11 +29,14 @@ export async function GET(
 }
 
 export async function DELETE(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
   try {
+    const denied = await requireSlotOwner(req, id);
+    if (denied) return denied;
+
     const { rows } = await query<{ status: string }>(
       `SELECT status FROM slots WHERE id = $1`,
       [id]

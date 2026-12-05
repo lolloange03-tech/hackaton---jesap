@@ -8,6 +8,7 @@ import {
   sendTelegramMessage,
 } from "@/lib/telegram";
 import { handleTelegramUpdate } from "@/lib/telegram-updates";
+import { requireTutor } from "@/lib/tutor-auth";
 
 const linkSchema = z.object({
   mode: z.enum(["poll", "manual_tutor", "manual_booking"]).default("poll"),
@@ -32,6 +33,9 @@ export async function POST(req: Request) {
   const { mode, tutorId, bookingId, chatId } = parsed.data;
 
   if (mode === "manual_tutor" && tutorId && chatId) {
+    const denied = requireTutor(req, tutorId);
+    if (denied) return denied;
+
     const { rows } = await query<{ id: string; name: string }>(
       `UPDATE tutors SET telegram_chat_id = $1 WHERE id = $2 RETURNING id, name`,
       [chatId, tutorId]

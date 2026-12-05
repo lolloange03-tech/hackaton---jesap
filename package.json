@@ -12,7 +12,8 @@
     "lint": "eslint",
     "db:seed": "tsx db/seed.ts",
     "test:concurrency": "tsx scripts/test-concurrency.ts",
-    "test:robustness": "tsx scripts/test-robustness.ts"
+    "test:robustness": "tsx scripts/test-robustness.ts",
+    "tutor:links": "tsx scripts/tutor-links.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
