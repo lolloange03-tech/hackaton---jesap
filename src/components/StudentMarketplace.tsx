@@ -5,9 +5,26 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Calendar,
   Check,
+  CheckCircle2,
+  Clock,
+  Compass,
+  FileText,
+  Lightbulb,
+  Lock,
+  MapPin,
+  MessageSquare,
   RefreshCw,
+  RotateCcw,
   Search,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  Video,
   X,
 } from "lucide-react";
 import {
@@ -18,7 +35,6 @@ import {
   getDurationMinutes,
   getInitials,
 } from "@/lib/format";
-import { getTutorPhoto } from "@/lib/tutor-avatars";
 
 export interface PublicSlot {
   id: string;
@@ -45,61 +61,43 @@ interface Props {
   initialSubjects: string[];
 }
 
-type ViewMode = "quiz" | "results" | "catalog";
-type GoalId = "exam" | "concept" | "oral" | "exercises";
-type ModePref = "ONLINE" | "IN_PERSON" | "ANY";
+type GoalId = "exam" | "concepts" | "oral" | "exercises";
+type ModePreference = "ALL" | "ONLINE" | "IN_PERSON";
 
 const GOALS: Array<{
   id: GoalId;
-  title: string;
-  subtitle: string;
-  noteText: string;
+  label: string;
+  desc: string;
+  tag: string;
+  icon: typeof Target;
 }> = [
   {
     id: "exam",
-    title: "Preparare un esame imminente",
-    subtitle: "Ripasso sugli argomenti più chiesti e svolgimento di tracce d'esame",
-    noteText: "Obiettivo: preparare un esame imminente con esercizi d'esame.",
+    label: "Superare un esame imminente",
+    desc: "Ripasso mirato su tracce reali ed esercizi più frequenti all'esame.",
+    tag: "Preparazione esame mirata",
+    icon: Target,
   },
   {
-    id: "concept",
-    title: "Sbloccare un argomento che non torna",
-    subtitle: "Spiegazione chiara, con calma, ripartendo dai punti che mancano",
-    noteText: "Obiettivo: chiarire un argomento specifico su cui mi sono bloccato/a.",
+    id: "concepts",
+    label: "Sbloccare argomenti difficili",
+    desc: "Spiegazione chiara passo-passo senza dare nulla per scontato.",
+    tag: "Spiegazione chiara step-by-step",
+    icon: Lightbulb,
   },
   {
     id: "oral",
-    title: "Simulare un orale o un esonero",
-    subtitle: "Domande realistiche e feedback immediato su come esporre meglio",
-    noteText: "Obiettivo: fare una simulazione realistica per l'orale o l'esonero.",
+    label: "Simulare un orale o esonero",
+    desc: "Domande tipiche, correzione dell'esposizione e feedback pratico.",
+    tag: "Simulazione orale con feedback",
+    icon: MessageSquare,
   },
   {
     id: "exercises",
-    title: "Rivedere esercizi o un progetto",
-    subtitle: "Correzione guidata insieme sui tuoi appunti, fogli o codice",
-    noteText: "Obiettivo: rivedere e correggere insieme esercizi o progetto.",
-  },
-];
-
-const MODE_OPTIONS: Array<{
-  id: ModePref;
-  title: string;
-  subtitle: string;
-}> = [
-  {
-    id: "ONLINE",
-    title: "Online su Google Meet",
-    subtitle: "Da casa o dall'aula studio, con link pronto subito dopo la conferma",
-  },
-  {
-    id: "IN_PERSON",
-    title: "In presenza in università",
-    subtitle: "Biblioteca o aula studio vicino alla tua facoltà",
-  },
-  {
-    id: "ANY",
-    title: "Indifferente, il prima possibile",
-    subtitle: "Mostrami il tutor più adatto indipendentemente dalla modalità",
+    label: "Rivedere esercizi o progetti",
+    desc: "Lavoriamo insieme sui tuoi appunti, compiti o casi pratici.",
+    tag: "Revisione esercizi guidata",
+    icon: FileText,
   },
 ];
 
@@ -110,8 +108,10 @@ interface MatchedTutorGroup {
   tutorDegree: string;
   tutorBio: string;
   tutorAvatarColor: string;
+  googleConnected: boolean;
+  telegramConnected: boolean;
   matchScore: number;
-  exactMatch: boolean;
+  isExactMatch: boolean;
   reasons: string[];
   slots: PublicSlot[];
 }
@@ -122,20 +122,22 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
   const [subjects, setSubjects] = useState<string[]>(initialSubjects);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Guided matching state
-  const [viewMode, setViewMode] = useState<ViewMode>("quiz");
-  const [quizStep, setQuizStep] = useState<1 | 2 | 3>(1);
+  // View mode: Unobravo/Serenis guided matching vs direct catalog
+  const [viewMode, setViewMode] = useState<"quiz" | "catalog">("quiz");
+
+  // Guided Matching Quiz state (steps 1, 2, 3 -> 4 = results)
+  const [quizStep, setQuizStep] = useState<1 | 2 | 3 | 4>(1);
   const [quizSubject, setQuizSubject] = useState<string>("ALL");
   const [quizGoal, setQuizGoal] = useState<GoalId | null>(null);
-  const [quizMode, setQuizMode] = useState<ModePref>("ANY");
+  const [quizMode, setQuizMode] = useState<ModePreference>("ALL");
   const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
   // Catalog filter state
-  const [selectedSubject, setSelectedSubject] = useState<string>("ALL");
-  const [selectedMode, setSelectedMode] = useState<"ALL" | "ONLINE" | "IN_PERSON">("ALL");
+  const [catalogSubject, setCatalogSubject] = useState<string>("ALL");
+  const [catalogMode, setCatalogMode] = useState<ModePreference>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
-  // Booking dialog state
+  // Booking modal state
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const [activeSlot, setActiveSlot] = useState<PublicSlot | null>(null);
@@ -165,12 +167,13 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
     }
   }, []);
 
-  useEffect(() => {
-    if (viewMode === "quiz" && quizStep > 1) {
-      stepHeadingRef.current?.focus();
-    }
-  }, [quizStep, viewMode]);
+  // Move focus to step heading when moving through wizard steps (Modern Web Guidance)
+  const goToStep = (next: 1 | 2 | 3 | 4) => {
+    setQuizStep(next);
+    setTimeout(() => stepHeadingRef.current?.focus(), 0);
+  };
 
+  // Light-dismiss fallback for browsers without native <dialog closedby="any">
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -204,112 +207,14 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
     };
   }, [isSubmitting]);
 
-  const subjectCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const s of slots) {
-      counts.set(s.subject, (counts.get(s.subject) ?? 0) + 1);
-    }
-    return counts;
-  }, [slots]);
-
-  const matchedTutors = useMemo<MatchedTutorGroup[]>(() => {
-    const goalMeta = GOALS.find((g) => g.id === quizGoal);
-    const byTutor = new Map<string, PublicSlot[]>();
-    for (const slot of slots) {
-      const arr = byTutor.get(slot.tutor_id) ?? [];
-      arr.push(slot);
-      byTutor.set(slot.tutor_id, arr);
-    }
-
-    const groups: MatchedTutorGroup[] = [];
-    for (const [tutorId, tutorSlots] of byTutor.entries()) {
-      const subjectMatches =
-        quizSubject === "ALL"
-          ? tutorSlots
-          : tutorSlots.filter((s) => s.subject === quizSubject);
-
-      if (quizSubject !== "ALL" && subjectMatches.length === 0) continue;
-
-      const modeMatches =
-        quizMode === "ANY"
-          ? subjectMatches
-          : subjectMatches.filter((s) => s.mode === quizMode);
-
-      const hasExactMode = modeMatches.length > 0;
-      const chosenSlots = hasExactMode ? modeMatches : subjectMatches;
-      const rep = chosenSlots[0];
-
-      let score = 89;
-      if (quizSubject === "ALL" || rep.subject === quizSubject) score += 5;
-      if (quizMode === "ANY" || hasExactMode) score += 4;
-      score = Math.min(98, score);
-
-      const reasons: string[] = [];
-      reasons.push(
-        quizSubject !== "ALL"
-          ? `Segue studenti di ${quizSubject} nel tuo ateneo`
-          : `Tiene lezioni di ${rep.subject}`
-      );
-      if (hasExactMode && quizMode !== "ANY") {
-        reasons.push(
-          quizMode === "ONLINE"
-            ? "Riceve online su Google Meet"
-            : "Disponibile in presenza in università"
-        );
-      } else if (quizMode !== "ANY") {
-        reasons.push(
-          rep.mode === "ONLINE"
-            ? "Primo orario libero online con lo stesso tutor"
-            : "Disponibile in presenza in università"
-        );
-      }
-      if (goalMeta) {
-        reasons.push(`Adatto per ${goalMeta.title.toLowerCase()}`);
-      }
-
-      groups.push({
-        tutorId,
-        tutorName: rep.tutor_name,
-        tutorUniversity: rep.tutor_university,
-        tutorDegree: rep.tutor_degree,
-        tutorBio: rep.tutor_bio,
-        tutorAvatarColor: rep.tutor_avatar_color,
-        matchScore: score,
-        exactMatch: hasExactMode,
-        reasons,
-        slots: chosenSlots,
-      });
-    }
-
-    return groups.sort((a, b) => {
-      if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
-      return (
-        new Date(a.slots[0].start_time).getTime() -
-        new Date(b.slots[0].start_time).getTime()
-      );
-    });
-  }, [slots, quizSubject, quizGoal, quizMode]);
-
-  const filteredCatalogSlots = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return slots.filter((slot) => {
-      if (selectedSubject !== "ALL" && slot.subject !== selectedSubject) return false;
-      if (selectedMode !== "ALL" && slot.mode !== selectedMode) return false;
-      if (q) {
-        const hay =
-          `${slot.subject} ${slot.title} ${slot.tutor_name} ${slot.tutor_degree} ${slot.location}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [slots, selectedSubject, selectedMode, searchQuery]);
-
   const openBookingModal = (slot: PublicSlot) => {
     setActiveSlot(slot);
     setBookingError(null);
-    const goalMeta = GOALS.find((g) => g.id === quizGoal);
-    if (goalMeta && !studentNotes) {
-      setStudentNotes(goalMeta.noteText);
+    if (!studentNotes && quizGoal) {
+      const goalObj = GOALS.find((g) => g.id === quizGoal);
+      if (goalObj) {
+        setStudentNotes(`Obiettivo: ${goalObj.label}`);
+      }
     }
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) {
@@ -326,12 +231,149 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
   };
 
   const resetQuiz = () => {
-    setQuizStep(1);
     setQuizSubject("ALL");
     setQuizGoal(null);
-    setQuizMode("ANY");
+    setQuizMode("ALL");
     setViewMode("quiz");
+    goToStep(1);
   };
+
+  // Subject counts for Step 1 cards
+  const subjectCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const s of slots) {
+      counts[s.subject] = (counts[s.subject] ?? 0) + 1;
+    }
+    return counts;
+  }, [slots]);
+
+  // Compute ranked tutor matches from quiz answers (Unobravo / Serenis style)
+  const matchedTutors = useMemo<MatchedTutorGroup[]>(() => {
+    const goalObj = GOALS.find((g) => g.id === quizGoal);
+
+    // Group all slots by tutor
+    const byTutor = new Map<string, PublicSlot[]>();
+    for (const slot of slots) {
+      const arr = byTutor.get(slot.tutor_id) ?? [];
+      arr.push(slot);
+      byTutor.set(slot.tutor_id, arr);
+    }
+
+    const groups: MatchedTutorGroup[] = [];
+
+    for (const [tutorId, tutorSlots] of byTutor.entries()) {
+      const first = tutorSlots[0];
+      const exactSlots = tutorSlots.filter((s) => {
+        const subjOk = quizSubject === "ALL" || s.subject === quizSubject;
+        const modeOk = quizMode === "ALL" || s.mode === quizMode;
+        return subjOk && modeOk;
+      });
+
+      const subjectOnlySlots = tutorSlots.filter(
+        (s) => quizSubject === "ALL" || s.subject === quizSubject
+      );
+
+      const modeOnlySlots = tutorSlots.filter(
+        (s) => quizMode === "ALL" || s.mode === quizMode
+      );
+
+      let chosenSlots = exactSlots;
+      let score = 98;
+      let isExactMatch = true;
+      const reasons: string[] = [];
+
+      if (exactSlots.length > 0) {
+        if (quizSubject !== "ALL") {
+          reasons.push(`Specializzato in ${quizSubject}`);
+        } else {
+          reasons.push(`Insegna ${Array.from(new Set(exactSlots.map((s) => s.subject))).join(", ")}`);
+        }
+        if (quizMode === "ONLINE") {
+          reasons.push("Disponibile online su Google Meet");
+        } else if (quizMode === "IN_PERSON") {
+          reasons.push("Disponibile in presenza in università");
+        } else {
+          reasons.push("Slot disponibili a breve");
+        }
+        if (goalObj) {
+          reasons.push(goalObj.tag);
+        }
+        // Slight natural variation so top match stands out clearly
+        score = exactSlots.length >= 2 ? 98 : 95;
+      } else if (subjectOnlySlots.length > 0) {
+        chosenSlots = subjectOnlySlots;
+        isExactMatch = false;
+        score = 89;
+        reasons.push(`Insegna ${quizSubject}`);
+        reasons.push(
+          subjectOnlySlots[0].mode === "ONLINE"
+            ? "Alternativa rapida Online disponibile"
+            : "Alternativa In presenza disponibile"
+        );
+        if (goalObj) reasons.push(goalObj.tag);
+      } else if (modeOnlySlots.length > 0 && quizSubject === "ALL") {
+        chosenSlots = modeOnlySlots;
+        isExactMatch = false;
+        score = 84;
+        reasons.push("Disponibilità compatibile con le tue preferenze");
+      } else {
+        continue;
+      }
+
+      groups.push({
+        tutorId,
+        tutorName: first.tutor_name,
+        tutorUniversity: first.tutor_university,
+        tutorDegree: first.tutor_degree,
+        tutorBio: first.tutor_bio,
+        tutorAvatarColor: first.tutor_avatar_color,
+        googleConnected: first.tutor_google_connected,
+        telegramConnected: first.tutor_telegram_connected,
+        matchScore: score,
+        isExactMatch,
+        reasons,
+        slots: chosenSlots,
+      });
+    }
+
+    // Fallback: if strict subject filter had no slots at all, show all available tutors as alternatives
+    if (groups.length === 0 && slots.length > 0) {
+      for (const [tutorId, tutorSlots] of byTutor.entries()) {
+        const first = tutorSlots[0];
+        groups.push({
+          tutorId,
+          tutorName: first.tutor_name,
+          tutorUniversity: first.tutor_university,
+          tutorDegree: first.tutor_degree,
+          tutorBio: first.tutor_bio,
+          tutorAvatarColor: first.tutor_avatar_color,
+          googleConnected: first.tutor_google_connected,
+          telegramConnected: first.tutor_telegram_connected,
+          matchScore: 82,
+          isExactMatch: false,
+          reasons: ["Disponibilità immediata", "Tutor universitario verificato"],
+          slots: tutorSlots,
+        });
+      }
+    }
+
+    return groups.sort((a, b) => b.matchScore - a.matchScore);
+  }, [slots, quizSubject, quizGoal, quizMode]);
+
+  // Catalog filtered slots
+  const filteredCatalogSlots = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return slots.filter((slot) => {
+      if (catalogSubject !== "ALL" && slot.subject !== catalogSubject) return false;
+      if (catalogMode !== "ALL" && slot.mode !== catalogMode) return false;
+      if (q) {
+        const hay =
+          `${slot.subject} ${slot.title} ${slot.tutor_name} ${slot.tutor_degree} ${slot.location}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [slots, catalogSubject, catalogMode, searchQuery]);
 
   const handleBookingSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -399,505 +441,556 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
   const selectedGoalObj = GOALS.find((g) => g.id === quizGoal);
 
   return (
-    <div className="space-y-12">
-      {/* =========================================================
-          MODE 1: ASYMMETRIC EDITORIAL SPLIT (UNOBRAVO / SERENIS)
-         ========================================================= */}
-      {viewMode === "quiz" && (
-        <section className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Left Editorial Column: Headline + Real Candid Photo */}
-          <div className="space-y-6 lg:sticky lg:top-24 lg:col-span-5">
-            <div className="space-y-4">
-              <h1 className="font-editorial text-balance text-4xl leading-[1.1] font-medium text-[#142622] sm:text-5xl">
-                Trova lo studente giusto per preparare il prossimo esame.
-              </h1>
-              <p className="max-w-md text-pretty text-base leading-relaxed text-[#4B5E59]">
-                Rispondi a tre domande brevi per vedere i tutor compatibili con la tua materia e
-                prenotare subito senza creare un&nbsp;account.
-              </p>
-            </div>
-
-            <figure className="overflow-hidden rounded-2xl bg-[#F5F4F0]">
-              <img
-                src="/images/hero-study.jpg"
-                alt="Due studenti universitari che ripassano insieme con appunti e computer in biblioteca"
-                className="aspect-[4/3] w-full object-cover"
-              />
-            </figure>
-
-            <p className="text-sm text-[#4B5E59]">
-              Blocco immediato dello slot al checkout, pagamento Stripe e promemoria automatici su
-              Google Calendar e Telegram.
+    <div className="space-y-8">
+      {/* Top Mode Switcher + Calm Editorial Hero */}
+      <section className="rounded-3xl border border-[#E6DFD5] bg-gradient-to-br from-[#F4EFE6] via-[#FAF8F5] to-[#EAF3EF] p-6 sm:p-8">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl space-y-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3.5 py-1 text-xs font-semibold text-[#1E4D40] ring-1 ring-[#D7E6DF]">
+              <Sparkles className="h-3.5 w-3.5 text-[#D97746]" aria-hidden="true" />
+              Matching guidato · Zero registrazione richiesta
+            </span>
+            <h1 className="font-editorial text-3xl font-semibold tracking-tight text-[#1C2B27] sm:text-4xl">
+              Trova il tutor giusto per il tuo prossimo esame.
+            </h1>
+            <p className="text-sm text-[#52635E] sm:text-base">
+              Rispondi a 3 domande veloci per trovare lo studente tutor più affine al tuo
+              obiettivo, oppure sfoglia subito tutti gli slot disponibili.
             </p>
           </div>
 
-          {/* Right Interactive Matching Canvas */}
-          <div className="rounded-3xl bg-[#F5F4F0] p-6 sm:p-8 lg:col-span-7">
-            {/* Minimal Progress Header */}
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                {quizStep > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setQuizStep((s) => (s === 3 ? 2 : 1))}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-medium text-[#142622] ring-1 ring-[#E4E2DC] transition hover:ring-[#0E5A4B]"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                    Indietro
-                  </button>
-                )}
-                <span className="tabular-nums text-sm font-medium text-[#4B5E59]">
-                  Domanda {quizStep} di 3
-                </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setViewMode("quiz")}
+              aria-pressed={viewMode === "quiz"}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition ${
+                viewMode === "quiz"
+                  ? "bg-[#1E4D40] text-white shadow-xs"
+                  : "bg-white text-[#1C2B27] ring-1 ring-[#DDD4C7] hover:bg-[#F3EFE8]"
+              }`}
+            >
+              <Compass className="h-4 w-4" aria-hidden="true" />
+              Questionario matching
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setViewMode("catalog")}
+              aria-pressed={viewMode === "catalog"}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition ${
+                viewMode === "catalog"
+                  ? "bg-[#1E4D40] text-white shadow-xs"
+                  : "bg-white text-[#1C2B27] ring-1 ring-[#DDD4C7] hover:bg-[#F3EFE8]"
+              }`}
+            >
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              Tutti gli slot ({slots.length})
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* ==================== VIEW 1: UNOBRAVO / SERENIS GUIDED MATCHING ==================== */}
+      {viewMode === "quiz" && (
+        <section aria-label="Questionario per trovare il tutor giusto" className="mx-auto max-w-4xl">
+          {quizStep < 4 ? (
+            <div className="rounded-3xl border border-[#E6DFD5] bg-white p-6 shadow-xs sm:p-8">
+              {/* Calm Progress Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <nav aria-label="Avanzamento questionario" className="flex items-center gap-2">
+                  {[1, 2, 3].map((stepNum) => {
+                    const active = quizStep === stepNum;
+                    const done = quizStep > stepNum;
+                    return (
+                      <div key={stepNum} className="flex items-center gap-2">
+                        <span
+                          aria-current={active ? "step" : undefined}
+                          className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition ${
+                            done
+                              ? "bg-[#1E4D40] text-white"
+                              : active
+                              ? "bg-[#EAF3EF] text-[#1E4D40] ring-2 ring-[#1E4D40]"
+                              : "bg-[#F3EFE8] text-[#7A8A85]"
+                          }`}
+                        >
+                          {done ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : stepNum}
+                        </span>
+                        {stepNum < 3 && (
+                          <span
+                            className={`h-0.5 w-8 rounded-full ${
+                              done ? "bg-[#1E4D40]" : "bg-[#E6DFD5]"
+                            }`}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                  <span className="ml-2 text-xs font-semibold text-[#52635E]">
+                    Domanda {quizStep} di 3
+                  </span>
+                </nav>
+
+                <button
+                  type="button"
+                  onClick={() => setViewMode("catalog")}
+                  className="text-xs font-semibold text-[#52635E] underline decoration-[#CFC6B8] underline-offset-4 hover:text-[#1E4D40]"
+                >
+                  Salta e vedi tutti gli slot →
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setViewMode("catalog")}
-                className="text-sm font-medium text-[#0E5A4B] underline decoration-[#0E5A4B]/35 hover:decoration-[#0E5A4B]"
-              >
-                Vedi tutti gli slot ({slots.length})
-              </button>
-            </div>
+              {/* STEP 1: Subject */}
+              {quizStep === 1 && (
+                <div className="mt-6 space-y-5">
+                  <div>
+                    <h2
+                      ref={stepHeadingRef}
+                      tabIndex={-1}
+                      className="font-editorial text-2xl font-semibold text-[#1C2B27] outline-none sm:text-3xl"
+                    >
+                      Su quale materia hai bisogno di una mano?
+                    </h2>
+                    <p className="mt-1 text-sm text-[#52635E]">
+                      Seleziona una materia per vedere subito i tutor con slot liberi.
+                    </p>
+                  </div>
 
-            {/* 3-Segment Clean Progress Track */}
-            <div
-              className="mt-4 grid grid-cols-3 gap-2"
-              role="progressbar"
-              aria-valuenow={quizStep}
-              aria-valuemin={1}
-              aria-valuemax={3}
-              aria-label={`Passaggio ${quizStep} di 3`}
-            >
-              {[1, 2, 3].map((step) => (
-                <span
-                  key={step}
-                  className={`h-1 rounded-full transition-colors duration-300 ${
-                    step <= quizStep ? "bg-[#0E5A4B]" : "bg-[#DEDCD4]"
-                  }`}
-                />
-              ))}
-            </div>
-
-            {/* STEP 1 */}
-            {quizStep === 1 && (
-              <div key="step-1" className="step-reveal mt-8">
-                <h2
-                  ref={stepHeadingRef}
-                  tabIndex={-1}
-                  className="font-editorial text-2xl font-medium text-[#142622] outline-none sm:text-3xl"
-                >
-                  Su quale materia vuoi lavorare?
-                </h2>
-                <p className="mt-1.5 text-sm text-[#4B5E59]">
-                  Scegli un esame per vedere subito chi ha disponibilità nei prossimi giorni.
-                </p>
-
-                <div className="mt-6 space-y-2.5">
-                  {subjects.map((subj) => {
-                    const count = subjectCounts.get(subj) ?? 0;
-                    const active = quizSubject === subj;
-                    return (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {subjects.map((subj) => (
                       <button
                         key={subj}
                         type="button"
                         onClick={() => {
                           setQuizSubject(subj);
-                          setQuizStep(2);
+                          goToStep(2);
                         }}
-                        className={`group flex min-h-14 w-full items-center justify-between gap-4 rounded-2xl border px-5 py-3.5 text-left transition ${
-                          active
-                            ? "border-[#0E5A4B] bg-[#EBF5F2]"
-                            : "border-[#E4E2DC] bg-white hover:border-[#0E5A4B]"
+                        className={`group flex min-h-16 items-center justify-between rounded-2xl border px-5 py-4 text-left transition ${
+                          quizSubject === subj
+                            ? "border-[#1E4D40] bg-[#EAF3EF]"
+                            : "border-[#E6DFD5] bg-[#FDFBF8] hover:border-[#1E4D40] hover:bg-[#F3F8F5]"
                         }`}
                       >
-                        <span className="text-[15px] font-medium text-[#142622]">
-                          {subj}
-                        </span>
-                        <span className="flex shrink-0 items-center gap-3">
-                          <span className="tabular-nums text-xs text-[#4B5E59]">
-                            {count} {count === 1 ? "orario" : "orari"}
+                        <div>
+                          <span className="block text-base font-semibold text-[#1C2B27]">
+                            {subj}
                           </span>
-                          <span
-                            aria-hidden="true"
-                            className={`flex h-5 w-5 items-center justify-center rounded-full border transition ${
-                              active
-                                ? "border-[#0E5A4B] bg-[#0E5A4B] text-white"
-                                : "border-[#C7C4BC] group-hover:border-[#0E5A4B]"
-                            }`}
-                          >
-                            {active && <Check className="h-3 w-3" />}
+                          <span className="text-xs text-[#52635E]">
+                            {subjectCounts[subj] ?? 0}{" "}
+                            {(subjectCounts[subj] ?? 0) === 1
+                              ? "slot disponibile"
+                              : "slot disponibili"}
                           </span>
-                        </span>
+                        </div>
+                        <ArrowRight
+                          className="h-4 w-4 text-[#8DA099] transition group-hover:translate-x-0.5 group-hover:text-[#1E4D40]"
+                          aria-hidden="true"
+                        />
                       </button>
-                    );
-                  })}
+                    ))}
 
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuizSubject("ALL");
+                        goToStep(2);
+                      }}
+                      className="group flex min-h-16 items-center justify-between rounded-2xl border border-dashed border-[#CFC6B8] bg-white px-5 py-4 text-left transition hover:border-[#1E4D40] hover:bg-[#FAF8F5] sm:col-span-2"
+                    >
+                      <div>
+                        <span className="block text-sm font-semibold text-[#1C2B27]">
+                          Non ho ancora deciso / Mostrami tutte le materie
+                        </span>
+                        <span className="text-xs text-[#52635E]">
+                          Confronta tutti i {slots.length} slot disponibili ora
+                        </span>
+                      </div>
+                      <ArrowRight
+                        className="h-4 w-4 text-[#8DA099] transition group-hover:translate-x-0.5 group-hover:text-[#1E4D40]"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 2: Goal */}
+              {quizStep === 2 && (
+                <div className="mt-6 space-y-5">
+                  <div>
+                    <h2
+                      ref={stepHeadingRef}
+                      tabIndex={-1}
+                      className="font-editorial text-2xl font-semibold text-[#1C2B27] outline-none sm:text-3xl"
+                    >
+                      Qual è il tuo obiettivo principale?
+                    </h2>
+                    <p className="mt-1 text-sm text-[#52635E]">
+                      Lo condivideremo automaticamente con il tutor prima della lezione.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {GOALS.map((goal) => {
+                      const Icon = goal.icon;
+                      return (
+                        <button
+                          key={goal.id}
+                          type="button"
+                          onClick={() => {
+                            setQuizGoal(goal.id);
+                            goToStep(3);
+                          }}
+                          className={`group flex items-start gap-4 rounded-2xl border p-5 text-left transition ${
+                            quizGoal === goal.id
+                              ? "border-[#1E4D40] bg-[#EAF3EF]"
+                              : "border-[#E6DFD5] bg-[#FDFBF8] hover:border-[#1E4D40] hover:bg-[#F3F8F5]"
+                          }`}
+                        >
+                          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#EAF3EF] text-[#1E4D40] group-hover:bg-[#1E4D40] group-hover:text-white transition">
+                            <Icon className="h-5 w-5" aria-hidden="true" />
+                          </span>
+                          <div>
+                            <span className="block text-base font-semibold text-[#1C2B27]">
+                              {goal.label}
+                            </span>
+                            <span className="mt-1 block text-xs leading-relaxed text-[#52635E]">
+                              {goal.desc}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(1)}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-[#52635E] hover:bg-[#F3EFE8] hover:text-[#1C2B27]"
+                    >
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      Indietro
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 3: Mode */}
+              {quizStep === 3 && (
+                <div className="mt-6 space-y-5">
+                  <div>
+                    <h2
+                      ref={stepHeadingRef}
+                      tabIndex={-1}
+                      className="font-editorial text-2xl font-semibold text-[#1C2B27] outline-none sm:text-3xl"
+                    >
+                      Come preferisci fare lezione?
+                    </h2>
+                    <p className="mt-1 text-sm text-[#52635E]">
+                      Ultimo passaggio: ti mostriamo subito i tutor migliori e i loro orari liberi.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {(
+                      [
+                        {
+                          id: "ONLINE",
+                          title: "Online (Google Meet)",
+                          desc: "Comodo da casa, con link automatico subito dopo la conferma.",
+                          icon: Video,
+                        },
+                        {
+                          id: "IN_PERSON",
+                          title: "In presenza",
+                          desc: "In biblioteca o aula studio in università.",
+                          icon: MapPin,
+                        },
+                        {
+                          id: "ALL",
+                          title: "Indifferente",
+                          desc: "Mostrami gli slot più veloci disponibili.",
+                          icon: Sparkles,
+                        },
+                      ] as const
+                    ).map((opt) => {
+                      const Icon = opt.icon;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setQuizMode(opt.id);
+                            goToStep(4);
+                          }}
+                          className="group flex flex-col justify-between rounded-2xl border border-[#E6DFD5] bg-[#FDFBF8] p-5 text-left transition hover:border-[#1E4D40] hover:bg-[#F3F8F5]"
+                        >
+                          <div>
+                            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EAF3EF] text-[#1E4D40] transition group-hover:bg-[#1E4D40] group-hover:text-white">
+                              <Icon className="h-5 w-5" aria-hidden="true" />
+                            </span>
+                            <span className="mt-4 block text-base font-semibold text-[#1C2B27]">
+                              {opt.title}
+                            </span>
+                            <span className="mt-1 block text-xs leading-relaxed text-[#52635E]">
+                              {opt.desc}
+                            </span>
+                          </div>
+                          <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-[#1E4D40]">
+                            Vedi il mio match
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(2)}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-[#52635E] hover:bg-[#F3EFE8] hover:text-[#1C2B27]"
+                    >
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      Indietro
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            /* ==================== STEP 4: UNOBRAVO / SERENIS MATCH REVEAL ==================== */
+            <div className="space-y-6">
+              {/* Summary Strip of User's Choices */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D7E6DF] bg-[#EAF3EF] px-5 py-4">
+                <div className="space-y-1">
+                  <p className="text-xs font-bold tracking-wide text-[#1E4D40] uppercase">
+                    Il tuo profilo di studio
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#1C2B27]">
+                    <span className="rounded-full bg-white px-3 py-1 ring-1 ring-[#D7E6DF]">
+                      {quizSubject === "ALL" ? "Tutte le materie" : quizSubject}
+                    </span>
+                    {selectedGoalObj && (
+                      <span className="rounded-full bg-white px-3 py-1 ring-1 ring-[#D7E6DF]">
+                        {selectedGoalObj.label}
+                      </span>
+                    )}
+                    <span className="rounded-full bg-white px-3 py-1 ring-1 ring-[#D7E6DF]">
+                      {quizMode === "ONLINE"
+                        ? "Online"
+                        : quizMode === "IN_PERSON"
+                        ? "In presenza"
+                        : "Online o in presenza"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setQuizSubject("ALL");
-                      setQuizStep(2);
-                    }}
-                    className="flex min-h-14 w-full items-center justify-between gap-4 rounded-2xl border border-dashed border-[#C7C4BC] bg-transparent px-5 py-3.5 text-left transition hover:border-[#0E5A4B] hover:bg-white"
+                    onClick={resetQuiz}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-[#1E4D40] ring-1 ring-[#C6DCD2] hover:bg-[#F4FAF7]"
                   >
-                    <span className="text-[15px] font-medium text-[#142622]">
-                      Non ho ancora scelto, mostrami tutte le materie
-                    </span>
-                    <span className="tabular-nums text-xs text-[#4B5E59]">
-                      {slots.length} orari
-                    </span>
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Rifai il questionario
+                  </button>
+                  <button
+                    type="button"
+                    onClick={refreshSlots}
+                    disabled={isRefreshing}
+                    aria-label="Aggiorna disponibilità"
+                    className="inline-flex min-h-10 items-center justify-center rounded-full bg-white px-3 text-[#1E4D40] ring-1 ring-[#C6DCD2] hover:bg-[#F4FAF7]"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+                      aria-hidden="true"
+                    />
                   </button>
                 </div>
               </div>
-            )}
 
-            {/* STEP 2 */}
-            {quizStep === 2 && (
-              <div key="step-2" className="step-reveal mt-8">
-                <p className="text-sm font-medium text-[#0E5A4B]">
-                  {quizSubject === "ALL" ? "Tutte le materie" : quizSubject}
-                </p>
+              <div className="space-y-1">
                 <h2
                   ref={stepHeadingRef}
                   tabIndex={-1}
-                  className="font-editorial mt-1 text-2xl font-medium text-[#142622] outline-none sm:text-3xl"
+                  className="font-editorial text-2xl font-semibold text-[#1C2B27] outline-none sm:text-3xl"
                 >
-                  Che tipo di supporto ti serve di più?
+                  {matchedTutors.length > 0
+                    ? "Ecco i tutor più compatibili per te"
+                    : "Al momento non ci sono slot disponibili"}
                 </h2>
-                <p className="mt-1.5 text-sm text-[#4B5E59]">
-                  La tua scelta viene condivisa col tutor così la sessione parte già mirata.
+                <p className="text-sm text-[#52635E]">
+                  Scegli uno degli orari qui sotto per bloccare subito il posto e pagare in sicurezza.
                 </p>
-
-                <div className="mt-6 space-y-2.5">
-                  {GOALS.map((goal) => {
-                    const active = quizGoal === goal.id;
-                    return (
-                      <button
-                        key={goal.id}
-                        type="button"
-                        onClick={() => {
-                          setQuizGoal(goal.id);
-                          setStudentNotes(goal.noteText);
-                          setQuizStep(3);
-                        }}
-                        className={`group flex w-full items-center justify-between gap-4 rounded-2xl border px-5 py-4 text-left transition ${
-                          active
-                            ? "border-[#0E5A4B] bg-[#EBF5F2]"
-                            : "border-[#E4E2DC] bg-white hover:border-[#0E5A4B]"
-                        }`}
-                      >
-                        <div className="space-y-0.5">
-                          <span className="block text-[15px] font-semibold text-[#142622]">
-                            {goal.title}
-                          </span>
-                          <span className="block text-sm text-[#4B5E59]">
-                            {goal.subtitle}
-                          </span>
-                        </div>
-                        <span
-                          aria-hidden="true"
-                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
-                            active
-                              ? "border-[#0E5A4B] bg-[#0E5A4B] text-white"
-                              : "border-[#C7C4BC] group-hover:border-[#0E5A4B]"
-                          }`}
-                        >
-                          {active && <Check className="h-3 w-3" />}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
-            )}
 
-            {/* STEP 3 */}
-            {quizStep === 3 && (
-              <div key="step-3" className="step-reveal mt-8">
-                <p className="text-sm font-medium text-[#0E5A4B]">
-                  {quizSubject === "ALL" ? "Tutte le materie" : quizSubject}
-                  {selectedGoalObj ? `, ${selectedGoalObj.title.toLowerCase()}` : ""}
-                </p>
-                <h2
-                  ref={stepHeadingRef}
-                  tabIndex={-1}
-                  className="font-editorial mt-1 text-2xl font-medium text-[#142622] outline-none sm:text-3xl"
-                >
-                  Come preferisci incontrare il tutor?
-                </h2>
-                <p className="mt-1.5 text-sm text-[#4B5E59]">
-                  Subito dopo vedrai il profilo consigliato e potrai prenotare l&apos;orario libero.
-                </p>
-
-                <div className="mt-6 space-y-2.5">
-                  {MODE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        setQuizMode(opt.id);
-                        setViewMode("results");
-                      }}
-                      className="group flex w-full items-center justify-between gap-4 rounded-2xl border border-[#E4E2DC] bg-white px-5 py-4 text-left transition hover:border-[#0E5A4B] hover:bg-[#EBF5F2]/60"
-                    >
-                      <div className="space-y-0.5">
-                        <span className="block text-[15px] font-semibold text-[#142622]">
-                          {opt.title}
-                        </span>
-                        <span className="block text-sm text-[#4B5E59]">
-                          {opt.subtitle}
-                        </span>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-[#0E5A4B] px-4 py-2 text-xs font-semibold text-white transition group-hover:bg-[#0A4539]">
-                        Mostra tutor
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* =========================================================
-          MODE 2: PERSONALIZED MATCH RESULTS (EDITORIAL, HUMAN)
-         ========================================================= */}
-      {viewMode === "results" && (
-        <section className="step-reveal space-y-8">
-          {/* Calm Editorial Match Header */}
-          <div className="flex flex-col justify-between gap-6 border-b border-[#E4E2DC] pb-6 md:flex-row md:items-end">
-            <div className="space-y-2">
-              <h1 className="font-editorial text-3xl font-medium text-[#142622] sm:text-4xl">
-                {matchedTutors.length === 1
-                  ? "Il tutor più compatibile con le tue risposte"
-                  : `I ${matchedTutors.length} tutor più compatibili per te`}
-              </h1>
-              <p className="text-sm text-[#4B5E59]">
-                Selezione basata su:{" "}
-                <strong className="font-semibold text-[#142622]">
-                  {quizSubject === "ALL" ? "tutte le materie" : quizSubject}
-                </strong>
-                {selectedGoalObj && (
-                  <>
-                    , <strong className="font-semibold text-[#142622]">{selectedGoalObj.title.toLowerCase()}</strong>
-                  </>
-                )}
-                ,{" "}
-                <strong className="font-semibold text-[#142622]">
-                  {quizMode === "ONLINE"
-                    ? "online"
-                    : quizMode === "IN_PERSON"
-                    ? "in presenza"
-                    : "qualsiasi modalità"}
-                </strong>
-                .
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={resetQuiz}
-                className="min-h-11 rounded-full border border-[#E4E2DC] bg-white px-5 text-sm font-medium text-[#142622] transition hover:border-[#0E5A4B]"
-              >
-                Modifica risposte
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("catalog")}
-                className="min-h-11 rounded-full bg-[#F5F4F0] px-5 text-sm font-medium text-[#142622] transition hover:bg-[#EAE8E1]"
-              >
-                Tutti gli slot ({slots.length})
-              </button>
-            </div>
-          </div>
-
-          {matchedTutors.length === 0 ? (
-            <div className="rounded-3xl bg-[#F5F4F0] p-10 text-center">
-              <p className="font-editorial text-2xl font-medium text-[#142622]">
-                Tutti gli orari per questa materia risultano già prenotati
-              </p>
-              <p className="mt-2 text-sm text-[#4B5E59]">
-                Puoi controllare gli altri tutor disponibili oppure cambiare materia.
-              </p>
-              <button
-                type="button"
-                onClick={() => setViewMode("catalog")}
-                className="mt-5 min-h-11 rounded-full bg-[#0E5A4B] px-6 text-sm font-semibold text-white"
-              >
-                Esplora gli altri slot
-              </button>
-            </div>
-          ) : (
-            <div className="divide-y divide-[#E4E2DC]">
-              {matchedTutors.map((group, idx) => {
-                const photo = getTutorPhoto(group.tutorName);
-                return (
+              {/* Matched Tutor Cards */}
+              <div className="space-y-5">
+                {matchedTutors.map((group, idx) => (
                   <article
                     key={group.tutorId}
-                    className="grid grid-cols-1 gap-8 py-8 first:pt-0 lg:grid-cols-12"
+                    className={`rounded-3xl border bg-white p-6 shadow-xs transition ${
+                      idx === 0
+                        ? "border-[#1E4D40] ring-1 ring-[#1E4D40]/15"
+                        : "border-[#E6DFD5]"
+                    }`}
                   >
-                    {/* Tutor Editorial Profile (Left) */}
-                    <div className="flex flex-col gap-5 sm:flex-row lg:col-span-6">
-                      {photo ? (
-                        <img
-                          src={photo}
-                          alt={`Ritratto di ${group.tutorName}`}
-                          className="h-32 w-32 shrink-0 rounded-2xl object-cover sm:h-40 sm:w-36"
-                        />
-                      ) : (
-                        <div
-                          className="flex h-32 w-32 shrink-0 items-center justify-center rounded-2xl text-2xl font-semibold text-white sm:h-40 sm:w-36"
-                          style={{ backgroundColor: group.tutorAvatarColor }}
-                          aria-hidden="true"
-                        >
-                          {getInitials(group.tutorName)}
-                        </div>
-                      )}
+                    {/* Top Compatibility Badge */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                          idx === 0
+                            ? "bg-[#1E4D40] text-white"
+                            : "bg-[#EAF3EF] text-[#1E4D40]"
+                        }`}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        {idx === 0 ? "Miglior match per te" : "Ottima scelta"} · {group.matchScore}% compatibile
+                      </span>
 
-                      <div className="space-y-3">
+                      {!group.isExactMatch && (
+                        <span className="rounded-full bg-[#FDF3EC] px-3 py-1 text-xs font-semibold text-[#A44D23]">
+                          Alternativa più vicina disponibile
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Tutor Profile */}
+                    <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
+                      <div
+                        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-white shadow-xs"
+                        style={{ backgroundColor: group.tutorAvatarColor }}
+                        aria-hidden="true"
+                      >
+                        {getInitials(group.tutorName)}
+                      </div>
+
+                      <div className="flex-1 space-y-2">
                         <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="tabular-nums rounded-full bg-[#EBF5F2] px-3 py-0.5 text-xs font-semibold text-[#0E5A4B]">
-                              {group.matchScore}% compatibile
-                            </span>
-                            {idx === 0 && (
-                              <span className="rounded-full bg-[#FBF1E6] px-3 py-0.5 text-xs font-semibold text-[#8A4A1C]">
-                                Prima scelta
-                              </span>
-                            )}
-                          </div>
-                          <h2 className="font-editorial mt-2 text-2xl font-medium text-[#142622]">
+                          <h3 className="font-editorial text-xl font-semibold text-[#1C2B27]">
                             {group.tutorName}
-                          </h2>
-                          <p className="text-sm text-[#4B5E59]">
+                          </h3>
+                          <p className="text-sm font-medium text-[#52635E]">
                             {group.tutorDegree || group.tutorUniversity}
                           </p>
                         </div>
 
                         {group.tutorBio && (
-                          <p className="max-w-prose text-sm leading-relaxed text-[#2C3F3A]">
-                            {group.tutorBio}
+                          <p className="text-sm leading-relaxed text-[#3E504B]">
+                            &ldquo;{group.tutorBio}&rdquo;
                           </p>
                         )}
 
-                        <ul className="space-y-1.5 text-sm text-[#4B5E59]">
+                        {/* Why we matched you */}
+                        <ul className="flex flex-wrap gap-2 pt-1">
                           {group.reasons.map((reason) => (
-                            <li key={reason} className="flex items-start gap-2">
-                              <Check
-                                className="mt-0.5 h-4 w-4 shrink-0 text-[#0E5A4B]"
-                                aria-hidden="true"
-                              />
-                              <span>{reason}</span>
+                            <li
+                              key={reason}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F2EB] px-3 py-1 text-xs font-medium text-[#2A3F39]"
+                            >
+                              <Check className="h-3.5 w-3.5 text-[#1E4D40]" aria-hidden="true" />
+                              {reason}
                             </li>
                           ))}
                         </ul>
                       </div>
                     </div>
 
-                    {/* Direct Available Time-Slots (Right) */}
-                    <div className="rounded-2xl bg-[#F5F4F0] p-5 lg:col-span-6">
-                      <div className="flex items-baseline justify-between gap-2 pb-3">
-                        <h3 className="text-sm font-semibold text-[#142622]">
-                          Prossimi orari liberi con {group.tutorName.split(" ")[0]}
-                        </h3>
-                        {!group.exactMatch && quizMode !== "ANY" && (
-                          <span className="text-xs text-[#8A4A1C]">
-                            Alternativa più veloce disponibile
-                          </span>
-                        )}
-                      </div>
+                    {/* Direct Bookable Slots inside the Matched Tutor Card */}
+                    <div className="mt-5 border-t border-[#EFEAE1] pt-4">
+                      <p className="mb-3 text-xs font-bold tracking-wide text-[#52635E] uppercase">
+                        Slot liberi con {group.tutorName.split(" ")[0]} ({group.slots.length})
+                      </p>
 
-                      <div className="divide-y divide-[#E4E2DC] rounded-xl bg-white ring-1 ring-[#E4E2DC]">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         {group.slots.map((slot) => {
                           const duration = getDurationMinutes(slot.start_time, slot.end_time);
                           return (
                             <div
                               key={slot.id}
-                              className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+                              className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E6DFD5] bg-[#FAF8F5] p-4 transition hover:border-[#1E4D40]"
                             >
-                              <div className="space-y-0.5">
-                                <p className="tabular-nums text-sm font-semibold text-[#142622] capitalize">
-                                  {formatSlotDate(slot.start_time)},{" "}
-                                  {formatSlotTime(slot.start_time)} – {formatSlotTime(slot.end_time)}
+                              <div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-[#1E4D40] ring-1 ring-[#E2DCD2]">
+                                    {slot.subject}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1 text-xs font-medium text-[#52635E]">
+                                    {slot.mode === "ONLINE" ? (
+                                      <Video className="h-3.5 w-3.5 text-[#1E4D40]" aria-hidden="true" />
+                                    ) : (
+                                      <MapPin className="h-3.5 w-3.5 text-[#D97746]" aria-hidden="true" />
+                                    )}
+                                    {slot.mode === "ONLINE" ? "Online" : "In presenza"}
+                                  </span>
+                                </div>
+
+                                <p className="mt-2 text-sm font-semibold text-[#1C2B27]">
+                                  {slot.title || `Sessione di ${slot.subject}`}
                                 </p>
-                                <p className="text-xs text-[#4B5E59]">
-                                  {slot.subject} ({duration} min,{" "}
-                                  {slot.mode === "ONLINE" ? "online" : "in presenza"})
-                                </p>
-                                {slot.title && (
-                                  <p className="text-xs text-[#4B5E59]">{slot.title}</p>
-                                )}
+
+                                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#52635E]">
+                                  <span className="inline-flex items-center gap-1 font-semibold text-[#1C2B27] capitalize">
+                                    <Calendar className="h-3.5 w-3.5 text-[#1E4D40]" aria-hidden="true" />
+                                    {formatSlotDate(slot.start_time)}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                                    {formatSlotTime(slot.start_time)} – {formatSlotTime(slot.end_time)} ({duration}m)
+                                  </span>
+                                </div>
                               </div>
 
-                              <button
-                                type="button"
-                                onClick={() => openBookingModal(slot)}
-                                className="tabular-nums inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-[#0E5A4B] px-5 text-sm font-semibold text-white transition hover:bg-[#0A4539]"
-                              >
-                                Prenota {formatEur(slot.price_cents)}
-                              </button>
+                              <div className="flex items-center justify-between gap-3 pt-1">
+                                <span className="text-lg font-bold text-[#1C2B27]">
+                                  {formatEur(slot.price_cents)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => openBookingModal(slot)}
+                                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[#1E4D40] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#163B31]"
+                                >
+                                  Prenota
+                                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                              </div>
                             </div>
                           );
                         })}
                       </div>
                     </div>
                   </article>
-                );
-              })}
+                ))}
+              </div>
+
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("catalog")}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#D8CFC1] bg-white px-6 text-sm font-semibold text-[#1C2B27] hover:bg-[#F3EFE8]"
+                >
+                  Esplora tutti i {slots.length} slot disponibili
+                </button>
+              </div>
             </div>
           )}
         </section>
       )}
 
-      {/* =========================================================
-          MODE 3: FULL CATALOG EXPLORER
-         ========================================================= */}
+      {/* ==================== VIEW 2: FULL SLOT CATALOG ==================== */}
       {viewMode === "catalog" && (
-        <section className="step-reveal space-y-8">
-          <div className="flex flex-col justify-between gap-4 border-b border-[#E4E2DC] pb-6 md:flex-row md:items-end">
-            <div>
-              <h1 className="font-editorial text-3xl font-medium text-[#142622] sm:text-4xl">
-                Tutti gli orari disponibili
-              </h1>
-              <p className="mt-1 text-sm text-[#4B5E59]">
-                Scegli direttamente uno slot o usa il questionario per farti guidare.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={resetQuiz}
-                className="min-h-11 rounded-full bg-[#EBF5F2] px-5 text-sm font-semibold text-[#0E5A4B] transition hover:bg-[#D9ECE6]"
-              >
-                Usa il questionario guidato
-              </button>
-              <button
-                type="button"
-                onClick={refreshSlots}
-                disabled={isRefreshing}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#E4E2DC] bg-white px-4 text-sm font-medium text-[#142622] hover:border-[#0E5A4B] disabled:opacity-60"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
-                  aria-hidden="true"
-                />
-                Aggiorna
-              </button>
-            </div>
-          </div>
-
+        <div className="space-y-5">
           <search aria-label="Filtra gli slot disponibili">
-            <div className="space-y-4">
+            <div className="space-y-3 rounded-3xl border border-[#E6DFD5] bg-white p-4 shadow-xs sm:p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <div className="relative flex-1">
                   <label htmlFor="slot-search" className="visually-hidden">
                     Cerca materia, argomento o tutor
                   </label>
                   <Search
-                    className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#4B5E59]"
+                    className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#7A8A85]"
                     aria-hidden="true"
                   />
                   <input
@@ -905,15 +998,15 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cerca materia, argomento o tutor..."
+                    placeholder="Cerca materia, argomento o nome tutor (es. Analisi, Algoritmi)..."
                     autoCorrect="off"
                     autoCapitalize="none"
                     spellCheck={false}
-                    className="min-h-12 w-full rounded-full border border-[#DCD9D0] bg-[#F5F4F0]/70 py-2.5 pr-4 pl-11 text-[#142622] placeholder:text-[#6B7B76]"
+                    className="min-h-12 w-full rounded-full border border-[#DDD4C7] bg-[#FAF8F5] py-2.5 pr-4 pl-11 text-[#1C2B27] placeholder:text-[#7A8A85]"
                   />
                 </div>
 
-                <fieldset className="flex shrink-0 items-center gap-1 rounded-full bg-[#F5F4F0] p-1">
+                <fieldset className="flex shrink-0 items-center gap-1 rounded-full border border-[#E6DFD5] bg-[#FAF8F5] p-1">
                   <legend className="visually-hidden">Modalità lezione</legend>
                   {(
                     [
@@ -925,12 +1018,12 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                     <button
                       key={opt.id}
                       type="button"
-                      aria-pressed={selectedMode === opt.id}
-                      onClick={() => setSelectedMode(opt.id)}
-                      className={`min-h-10 rounded-full px-4 text-sm font-medium transition ${
-                        selectedMode === opt.id
-                          ? "bg-white font-semibold text-[#142622] shadow-2xs"
-                          : "text-[#4B5E59] hover:text-[#142622]"
+                      aria-pressed={catalogMode === opt.id}
+                      onClick={() => setCatalogMode(opt.id)}
+                      className={`min-h-10 rounded-full px-4 text-sm font-semibold transition ${
+                        catalogMode === opt.id
+                          ? "bg-[#1E4D40] text-white shadow-xs"
+                          : "text-[#52635E] hover:text-[#1C2B27]"
                       }`}
                     >
                       {opt.label}
@@ -946,26 +1039,26 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
               >
                 <button
                   type="button"
-                  aria-pressed={selectedSubject === "ALL"}
-                  onClick={() => setSelectedSubject("ALL")}
-                  className={`min-h-9 rounded-full px-4 text-xs font-medium transition ${
-                    selectedSubject === "ALL"
-                      ? "bg-[#142622] text-white"
-                      : "bg-[#F5F4F0] text-[#142622] hover:bg-[#EAE8E1]"
+                  aria-pressed={catalogSubject === "ALL"}
+                  onClick={() => setCatalogSubject("ALL")}
+                  className={`min-h-9 rounded-full px-4 text-xs font-semibold transition ${
+                    catalogSubject === "ALL"
+                      ? "bg-[#1C2B27] text-white"
+                      : "bg-[#F3EFE8] text-[#3E504B] hover:bg-[#E7E0D5]"
                   }`}
                 >
-                  Tutte ({slots.length})
+                  Tutte le materie ({slots.length})
                 </button>
                 {subjects.map((subj) => (
                   <button
                     key={subj}
                     type="button"
-                    aria-pressed={selectedSubject === subj}
-                    onClick={() => setSelectedSubject(subj)}
-                    className={`min-h-9 rounded-full px-4 text-xs font-medium transition ${
-                      selectedSubject === subj
-                        ? "bg-[#0E5A4B] text-white"
-                        : "bg-[#F5F4F0] text-[#142622] hover:bg-[#EAE8E1]"
+                    aria-pressed={catalogSubject === subj}
+                    onClick={() => setCatalogSubject(subj)}
+                    className={`min-h-9 rounded-full px-4 text-xs font-semibold transition ${
+                      catalogSubject === subj
+                        ? "bg-[#1E4D40] text-white"
+                        : "bg-[#F3EFE8] text-[#3E504B] hover:bg-[#E7E0D5]"
                     }`}
                   >
                     {subj}
@@ -975,86 +1068,122 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
             </div>
           </search>
 
+          <div className="flex items-center justify-between text-sm text-[#52635E]" aria-live="polite">
+            <span>
+              <strong className="font-semibold text-[#1C2B27]">
+                {filteredCatalogSlots.length}
+              </strong>{" "}
+              {filteredCatalogSlots.length === 1 ? "slot disponibile" : "slot disponibili"}
+            </span>
+            <button
+              type="button"
+              onClick={refreshSlots}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E4D40] hover:underline"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              Aggiorna
+            </button>
+          </div>
+
           {filteredCatalogSlots.length === 0 ? (
-            <div className="rounded-3xl bg-[#F5F4F0] p-10 text-center">
-              <p className="font-medium text-[#142622]">
-                Nessuno slot corrisponde a questi filtri.
+            <div className="rounded-3xl border border-dashed border-[#D8CFC1] bg-white p-10 text-center">
+              <p className="font-editorial text-lg font-semibold text-[#1C2B27]">
+                Nessuno slot corrisponde a questi filtri
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedSubject("ALL");
-                  setSelectedMode("ALL");
-                  setSearchQuery("");
-                }}
-                className="mt-3 text-sm font-semibold text-[#0E5A4B] underline"
-              >
-                Mostra tutti gli orari disponibili
-              </button>
+              <p className="mt-1 text-sm text-[#52635E]">
+                Rimuovi i filtri oppure prova il questionario guidato.
+              </p>
             </div>
           ) : (
-            <div className="divide-y divide-[#E4E2DC] border-t border-b border-[#E4E2DC]">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {filteredCatalogSlots.map((slot) => {
                 const duration = getDurationMinutes(slot.start_time, slot.end_time);
-                const photo = getTutorPhoto(slot.tutor_name);
                 return (
                   <article
                     key={slot.id}
-                    className="flex flex-col justify-between gap-4 py-5 md:flex-row md:items-center"
+                    className="flex flex-col justify-between rounded-3xl border border-[#E6DFD5] bg-white p-5 shadow-xs transition hover:border-[#1E4D40] hover:shadow-md"
                   >
-                    <div className="flex items-start gap-4">
-                      {photo ? (
-                        <img
-                          src={photo}
-                          alt={`Ritratto di ${slot.tutor_name}`}
-                          className="h-14 w-14 shrink-0 rounded-full object-cover"
-                        />
-                      ) : (
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="inline-flex items-center rounded-full bg-[#EAF3EF] px-3 py-1 text-xs font-semibold text-[#1E4D40]">
+                          {slot.subject}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
+                            slot.mode === "ONLINE"
+                              ? "bg-[#F3EFE8] text-[#1E4D40]"
+                              : "bg-[#FDF3EC] text-[#A44D23]"
+                          }`}
+                        >
+                          {slot.mode === "ONLINE" ? (
+                            <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {slot.mode === "ONLINE" ? "Online" : "In presenza"}
+                        </span>
+                      </div>
+
+                      <h2 className="mt-3 text-base font-bold text-[#1C2B27]">
+                        {slot.title || `Ripetizione di ${slot.subject}`}
+                      </h2>
+
+                      <div className="mt-3 rounded-2xl bg-[#FAF8F5] p-3 text-sm">
+                        <div className="flex items-center gap-2 font-semibold text-[#1C2B27]">
+                          <Calendar className="h-4 w-4 text-[#1E4D40]" aria-hidden="true" />
+                          <span className="capitalize">{formatSlotDate(slot.start_time)}</span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between text-xs text-[#52635E]">
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            <Clock className="h-3.5 w-3.5 text-[#7A8A85]" aria-hidden="true" />
+                            {formatSlotTime(slot.start_time)} – {formatSlotTime(slot.end_time)}
+                          </span>
+                          <span className="rounded-full bg-white px-2.5 py-0.5 font-medium text-[#3E504B] ring-1 ring-[#E6DFD5]">
+                            {duration} min
+                          </span>
+                        </div>
+                        <p className="mt-1.5 truncate text-xs text-[#6B7B76]" title={slot.location}>
+                          {slot.location}
+                        </p>
+                      </div>
+
+                      <div className="mt-4 flex items-center gap-3">
                         <div
-                          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white"
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
                           style={{ backgroundColor: slot.tutor_avatar_color }}
                           aria-hidden="true"
                         >
                           {getInitials(slot.tutor_name)}
                         </div>
-                      )}
-
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-[#0E5A4B]">
-                            {slot.subject}
-                          </span>
-                          <span className="text-xs text-[#4B5E59]">
-                            {slot.mode === "ONLINE" ? "Online" : "In presenza"}
-                          </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-[#1C2B27]">
+                            {slot.tutor_name}
+                          </p>
+                          <p className="truncate text-xs text-[#52635E]">
+                            {slot.tutor_degree || slot.tutor_university}
+                          </p>
                         </div>
-                        <h2 className="font-editorial text-xl font-medium text-[#142622]">
-                          {slot.title || `Lezione di ${slot.subject}`}
-                        </h2>
-                        <p className="text-sm text-[#4B5E59]">
-                          Con <strong className="font-medium text-[#142622]">{slot.tutor_name}</strong>,{" "}
-                          {slot.tutor_degree || slot.tutor_university}
-                        </p>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-4 md:shrink-0 md:justify-end">
-                      <div className="md:text-right">
-                        <p className="tabular-nums text-sm font-semibold text-[#142622] capitalize">
-                          {formatSlotDate(slot.start_time)}, {formatSlotTime(slot.start_time)} –{" "}
-                          {formatSlotTime(slot.end_time)}
-                        </p>
-                        <p className="tabular-nums text-xs text-[#4B5E59]">
-                          {duration} min, {slot.location}
-                        </p>
+                    <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#F0EAE0] pt-4">
+                      <div>
+                        <span className="block text-xs text-[#6B7B76]">Totale lezione</span>
+                        <span className="text-xl font-bold text-[#1C2B27]">
+                          {formatEur(slot.price_cents)}
+                        </span>
                       </div>
 
                       <button
                         type="button"
                         onClick={() => openBookingModal(slot)}
-                        className="tabular-nums inline-flex min-h-12 items-center justify-center rounded-full bg-[#0E5A4B] px-6 text-sm font-semibold text-white transition hover:bg-[#0A4539]"
+                        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1E4D40] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#163B31]"
                       >
-                        Prenota {formatEur(slot.price_cents)}
+                        Prenota ora
                       </button>
                     </div>
                   </article>
@@ -1062,12 +1191,46 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
               })}
             </div>
           )}
-        </section>
+        </div>
       )}
 
-      {/* =========================================================
-          NATIVE ACCESSIBLE <dialog> BOOKING MODAL
-         ========================================================= */}
+      {/* Trust Bar */}
+      <section
+        aria-label="Garanzie della piattaforma"
+        className="grid grid-cols-1 gap-3 rounded-3xl border border-[#E6DFD5] bg-white p-4 text-xs text-[#52635E] sm:grid-cols-3 sm:p-5"
+      >
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EAF3EF] text-[#1E4D40]">
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="font-semibold text-[#1C2B27]">Posto bloccato in esclusiva</p>
+            <p>Zero doppie prenotazioni grazie al lock transazionale.</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EAF3EF] text-[#1E4D40]">
+            <Lock className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="font-semibold text-[#1C2B27]">Pagamento protetto Stripe</p>
+            <p>Conferma immediata e rilascio automatico se annulli.</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EAF3EF] text-[#1E4D40]">
+            <Send className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="font-semibold text-[#1C2B27]">Conferma &amp; promemoria automatici</p>
+            <p>Sincronizzazione su Google Calendar e Bot Telegram.</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Native Accessible <dialog> Booking Modal (Modern Web Guidance) */}
       <dialog
         ref={dialogRef}
         aria-labelledby="booking-dialog-title"
@@ -1077,17 +1240,14 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
         }}
       >
         {activeSlot && (
-          <div className="max-h-[90dvh] overflow-y-auto rounded-3xl border border-[#E4E2DC] bg-white p-6 shadow-2xl sm:p-7">
+          <div className="max-h-[90dvh] overflow-y-auto rounded-3xl border border-[#E6DFD5] bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h1
-                  id="booking-dialog-title"
-                  className="font-editorial text-2xl font-medium text-[#142622]"
-                >
-                  Prenota il tuo orario
+                <h1 id="booking-dialog-title" className="font-editorial text-2xl font-semibold text-[#1C2B27]">
+                  Prenota la tua lezione
                 </h1>
-                <p className="mt-1 text-sm text-[#4B5E59]">
-                  Lo slot resta riservato per 10 minuti mentre completi il pagamento.
+                <p className="mt-0.5 text-sm text-[#52635E]">
+                  Inserisci solo nome ed email: blocchiamo lo slot per 10 minuti.
                 </p>
               </div>
               <button
@@ -1095,45 +1255,48 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                 onClick={closeBookingModal}
                 disabled={isSubmitting}
                 aria-label="Chiudi finestra prenotazione"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-[#4B5E59] hover:bg-[#F5F4F0] hover:text-[#142622]"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-[#52635E] hover:bg-[#F3EFE8] hover:text-[#1C2B27]"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
             {/* Selected Slot Summary */}
-            <div className="mt-5 rounded-2xl bg-[#F5F4F0] p-4 text-sm">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="font-semibold text-[#142622]">{activeSlot.subject}</span>
-                <span className="tabular-nums text-base font-bold text-[#0E5A4B]">
+            <div className="mt-4 rounded-2xl border border-[#D7E6DF] bg-[#EAF3EF]/75 p-4 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-[#1C2B27]">{activeSlot.subject}</span>
+                <span className="text-base font-bold text-[#1E4D40]">
                   {formatEur(activeSlot.price_cents)}
                 </span>
               </div>
-              <p className="mt-1 text-[#2C3F3A]">Tutor: {activeSlot.tutor_name}</p>
-              <p className="tabular-nums mt-0.5 text-[#4B5E59] capitalize">
+              <p className="mt-1 text-[#2E423D]">
+                Tutor: <strong>{activeSlot.tutor_name}</strong>
+              </p>
+              <p className="mt-0.5 text-[#2E423D] capitalize">
                 {formatSlotRange(activeSlot.start_time, activeSlot.end_time)}
               </p>
-              <p className="mt-0.5 text-xs text-[#4B5E59]">{activeSlot.location}</p>
+              <p className="mt-0.5 text-xs text-[#52635E]">{activeSlot.location}</p>
             </div>
 
+            {/* Server Error Banner (e.g. 409 Slot already taken) */}
             {bookingError && (
               <div
                 role="alert"
-                className="mt-4 flex items-start gap-3 rounded-2xl border border-[#F1C5C2] bg-[#FEF6F5] p-4 text-sm text-[#8F241F]"
+                className="mt-4 flex items-start gap-3 rounded-2xl border border-[#F1C5C2] bg-[#FDF2F2] p-3.5 text-sm text-[#8F231D]"
               >
-                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#B8332A]" aria-hidden="true" />
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#C83E37]" aria-hidden="true" />
                 <div className="space-y-1">
                   <p className="font-semibold">
                     {bookingError.code === "SLOT_ALREADY_TAKEN"
-                      ? "Orario appena prenotato da un altro studente"
-                      : "Prenotazione non completata"}
+                      ? "Slot appena prenotato da un altro studente"
+                      : "Attenzione"}
                   </p>
                   <p>{bookingError.message}</p>
                   {bookingError.code === "SLOT_ALREADY_TAKEN" && (
                     <button
                       type="button"
                       onClick={closeBookingModal}
-                      className="mt-1 inline-flex text-xs font-semibold underline"
+                      className="mt-1 inline-flex text-xs font-bold text-[#8F231D] underline"
                     >
                       Scegli un altro orario disponibile
                     </button>
@@ -1142,13 +1305,14 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
               </div>
             )}
 
+            {/* Booking Form */}
             <form onSubmit={handleBookingSubmit} className="mt-5 space-y-4" noValidate>
               <div>
                 <label
                   htmlFor="student-name"
-                  className="mb-1 block text-sm font-medium text-[#142622]"
+                  className="mb-1 block text-sm font-semibold text-[#1C2B27]"
                 >
-                  Nome e cognome <span aria-hidden="true" className="text-[#B8332A]">*</span>
+                  Nome e cognome <span aria-hidden="true" className="text-[#C83E37]">*</span>
                 </label>
                 <input
                   ref={nameInputRef}
@@ -1159,26 +1323,26 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                   minLength={2}
                   autoComplete="name"
                   enterKeyHint="next"
-                  placeholder="Chiara Bianchi"
+                  placeholder="Es. Chiara Bianchi"
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
-                  className="field-input min-h-12 w-full rounded-xl border border-[#D4D1C8] bg-white px-3.5 py-2.5 text-[#142622]"
+                  className="field-input min-h-12 w-full rounded-xl border border-[#D8CFC1] bg-white px-3.5 py-2.5 text-[#1C2B27]"
                 />
                 <div className="field-error">
                   <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Inserisci nome e cognome (almeno 2 caratteri).</span>
+                  <span>Inserisci il tuo nome e cognome (almeno 2 caratteri).</span>
                 </div>
               </div>
 
               <div>
                 <label
                   htmlFor="student-email"
-                  className="mb-1 block text-sm font-medium text-[#142622]"
+                  className="mb-1 block text-sm font-semibold text-[#1C2B27]"
                 >
-                  Email <span aria-hidden="true" className="text-[#B8332A]">*</span>
+                  Email <span aria-hidden="true" className="text-[#C83E37]">*</span>
                 </label>
-                <p id="email-hint" className="mb-1 text-xs text-[#4B5E59]">
-                  Dove riceverai conferma e invito Google Calendar.
+                <p id="email-hint" className="mb-1 text-xs text-[#52635E]">
+                  Usata per la ricevuta e l&apos;invito su Google Calendar.
                 </p>
                 <input
                   id="student-email"
@@ -1194,7 +1358,7 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                   placeholder="chiara.bianchi@studenti.uniroma1.it"
                   value={studentEmail}
                   onChange={(e) => setStudentEmail(e.target.value)}
-                  className="field-input min-h-12 w-full rounded-xl border border-[#D4D1C8] bg-white px-3.5 py-2.5 text-[#142622]"
+                  className="field-input min-h-12 w-full rounded-xl border border-[#D8CFC1] bg-white px-3.5 py-2.5 text-[#1C2B27]"
                 />
                 <div className="field-error">
                   <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1205,38 +1369,53 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
               <div>
                 <label
                   htmlFor="student-notes"
-                  className="mb-1 block text-sm font-medium text-[#142622]"
+                  className="mb-1 block text-sm font-semibold text-[#1C2B27]"
                 >
-                  Nota per il tutor <span className="font-normal text-[#4B5E59]">(facoltativa)</span>
+                  Note per il tutor <span className="font-normal text-[#52635E]">(opzionale)</span>
                 </label>
                 <textarea
                   id="student-notes"
                   name="studentNotes"
                   rows={2}
                   maxLength={400}
-                  placeholder="Es. Vorrei rivedere gli integrali per parti."
+                  placeholder="Es. Vorrei ripassare integrali e limiti notevoli per l'appello."
                   value={studentNotes}
                   onChange={(e) => setStudentNotes(e.target.value)}
-                  className="w-full rounded-xl border border-[#D4D1C8] bg-white px-3.5 py-2.5 text-[#142622]"
+                  className="w-full rounded-xl border border-[#D8CFC1] bg-white px-3.5 py-2.5 text-[#1C2B27]"
                 />
               </div>
 
-              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+              <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#52635E]">
+                <span className="inline-flex items-center gap-1">
+                  <Lock className="h-3.5 w-3.5 text-[#1E4D40]" aria-hidden="true" />
+                  Stripe sicuro
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Send className="h-3.5 w-3.5 text-[#1E4D40]" aria-hidden="true" />
+                  Promemoria Telegram
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[#1E4D40]" aria-hidden="true" />
+                  Sync Calendar
+                </span>
+              </div>
+
+              <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={closeBookingModal}
                   disabled={isSubmitting}
-                  className="min-h-12 rounded-full border border-[#D4D1C8] bg-white px-5 text-sm font-medium text-[#142622] hover:bg-[#F5F4F0]"
+                  className="min-h-12 rounded-full border border-[#D8CFC1] bg-white px-5 text-sm font-semibold text-[#3E504B] hover:bg-[#FAF8F5]"
                 >
                   Annulla
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="tabular-nums inline-flex min-h-12 items-center justify-center rounded-full bg-[#0E5A4B] px-6 text-sm font-semibold text-white transition hover:bg-[#0A4539] disabled:opacity-60"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1E4D40] px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-[#163B31] disabled:opacity-60"
                 >
                   {isSubmitting
-                    ? "Blocco dello slot in corso..."
+                    ? "Blocco slot e avvio Stripe..."
                     : `Paga ${formatEur(activeSlot.price_cents)} con Stripe`}
                 </button>
               </div>

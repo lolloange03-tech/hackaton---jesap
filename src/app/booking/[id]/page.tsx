@@ -174,7 +174,7 @@ export default function BookingConfirmationPage({
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
+      <div className="mx-auto max-w-2xl rounded-2xl border border-[#E6DFD5] bg-white p-8 text-center text-sm text-slate-600">
         Verifica stato prenotazione e pagamento...
       </div>
     );
@@ -182,9 +182,9 @@ export default function BookingConfirmationPage({
 
   if (!payload) {
     return (
-      <div className="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-8 text-center">
+      <div className="mx-auto max-w-2xl rounded-2xl border border-[#E6DFD5] bg-white p-8 text-center">
         <p className="font-semibold text-slate-900">Prenotazione non trovata</p>
-        <Link href="/" className="mt-4 inline-block text-sm font-semibold text-indigo-600 underline">
+        <Link href="/" className="mt-4 inline-block text-sm font-semibold text-[#1E4D40] underline">
           Torna alla ricerca slot
         </Link>
       </div>
@@ -251,10 +251,10 @@ export default function BookingConfirmationPage({
       </section>
 
       {/* Lesson Details Card */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+      <section className="rounded-2xl border border-[#E6DFD5] bg-white p-6 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
-            <span className="inline-flex rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+            <span className="inline-flex rounded-lg bg-[#EAF3EF] px-2.5 py-1 text-xs font-semibold text-[#1E4D40]">
               {booking.subject}
             </span>
             <h2 className="mt-2 text-xl font-bold text-slate-900">
@@ -273,14 +273,14 @@ export default function BookingConfirmationPage({
           <div>
             <dt className="text-xs font-semibold text-slate-500 uppercase">Quando</dt>
             <dd className="mt-1 flex items-center gap-2 font-semibold text-slate-900 capitalize">
-              <Calendar className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+              <Calendar className="h-4 w-4 text-[#1E4D40]" aria-hidden="true" />
               {formatSlotRange(booking.start_time, booking.end_time)}
             </dd>
           </div>
           <div>
             <dt className="text-xs font-semibold text-slate-500 uppercase">Dove</dt>
             <dd className="mt-1 flex items-center gap-2 font-medium text-slate-800">
-              <MapPin className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+              <MapPin className="h-4 w-4 text-[#1E4D40]" aria-hidden="true" />
               {booking.location}
             </dd>
           </div>
@@ -309,11 +309,11 @@ export default function BookingConfirmationPage({
       {isConfirmed && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {/* Google Calendar */}
-          <section className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <section className="flex flex-col justify-between rounded-2xl border border-[#E6DFD5] bg-white p-5 shadow-xs">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                  <Calendar className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+                  <Calendar className="h-5 w-5 text-[#1E4D40]" aria-hidden="true" />
                   Google Calendar
                 </h2>
                 <span
@@ -354,7 +354,7 @@ export default function BookingConfirmationPage({
           </section>
 
           {/* Telegram Bot Confirmation & Reminders */}
-          <section className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <section className="flex flex-col justify-between rounded-2xl border border-[#E6DFD5] bg-white p-5 shadow-xs">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
@@ -439,20 +439,20 @@ export default function BookingConfirmationPage({
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-medium text-indigo-900"
+          className="flex items-center gap-2 rounded-xl border border-[#C6DFD4] bg-[#EAF3EF] px-4 py-3 text-sm font-medium text-[#1C2B27]"
         >
-          <AlertCircle className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+          <AlertCircle className="h-4 w-4 shrink-0 text-[#1E4D40]" aria-hidden="true" />
           <span>{actionMessage}</span>
         </div>
       )}
 
       {/* Automatic Notification Audit Trail */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+      <section className="rounded-2xl border border-[#E6DFD5] bg-white p-5 shadow-xs">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-900">
             Registro conferme e promemoria automatici
           </h2>
-          <Link href="/" className="text-xs font-semibold text-indigo-600 hover:underline">
+          <Link href="/" className="text-xs font-semibold text-[#1E4D40] hover:underline">
             Prenota un&apos;altra lezione →
           </Link>
         </div>
