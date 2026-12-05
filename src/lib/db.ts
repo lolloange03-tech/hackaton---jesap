@@ -1,32 +1,68 @@
-import { Pool, PoolClient, QueryResult, QueryResultRow } from "pg";
+import { neonConfig, Pool as NeonPool } from "@neondatabase/serverless";
+import { Pool as PgPool, PoolClient, QueryResult, QueryResultRow } from "pg";
+import ws from "ws";
+
+type AnyPool = PgPool | NeonPool;
+type AnyClient = {
+  query: <T extends QueryResultRow = QueryResultRow>(
+    text: string,
+    params?: unknown[]
+  ) => Promise<QueryResult<T>>;
+  release: () => void;
+};
 
 declare global {
   // eslint-disable-next-line no-var
-  var __pgPool: Pool | undefined;
+  var __pgPool: AnyPool | undefined;
 }
 
-function createPool(): Pool {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
+function normalizeConnectionString(raw: string): string {
+  // Strip channel_binding parameter for Neon WebSocket/pg compatibility
+  try {
+    const url = new URL(raw);
+    url.searchParams.delete("channel_binding");
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}
+
+function createPool(): AnyPool {
+  const raw = process.env.DATABASE_URL;
+  if (!raw) {
     throw new Error(
       "DATABASE_URL is not configured. Set it in .env.local or your hosting provider."
     );
+  }
+
+  const connectionString = normalizeConnectionString(raw);
+  const isNeon = connectionString.includes("neon.tech");
+
+  if (isNeon) {
+    // Tunnel PostgreSQL wire protocol over HTTPS/WSS port 443 (works on Vercel & firewalled Wi-Fi)
+    neonConfig.webSocketConstructor = ws;
+    return new NeonPool({
+      connectionString,
+      max: 25,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 15_000,
+    });
   }
 
   const isLocal =
     connectionString.includes("localhost") ||
     connectionString.includes("127.0.0.1");
 
-  return new Pool({
+  return new PgPool({
     connectionString,
-    max: 25, // Supports 20+ concurrent requests for stress testing
+    max: 25,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
     ssl: isLocal ? false : { rejectUnauthorized: false },
   });
 }
 
-export function getPool(): Pool {
+export function getPool(): AnyPool {
   if (!global.__pgPool) {
     global.__pgPool = createPool();
   }
@@ -37,7 +73,7 @@ export async function query<T extends QueryResultRow = QueryResultRow>(
   text: string,
   params?: unknown[]
 ): Promise<QueryResult<T>> {
-  return getPool().query<T>(text, params);
+  return (getPool() as PgPool).query<T>(text, params);
 }
 
 /**
@@ -47,10 +83,10 @@ export async function query<T extends QueryResultRow = QueryResultRow>(
 export async function withTransaction<T>(
   fn: (client: PoolClient) => Promise<T>
 ): Promise<T> {
-  const client = await getPool().connect();
+  const client = (await (getPool() as PgPool).connect()) as unknown as AnyClient;
   try {
     await client.query("BEGIN");
-    const result = await fn(client);
+    const result = await fn(client as unknown as PoolClient);
     await client.query("COMMIT");
     return result;
   } catch (error) {
@@ -70,7 +106,7 @@ export async function withTransaction<T>(
  * never permanently block a slot.
  */
 export async function releaseExpiredHolds(client?: PoolClient): Promise<number> {
-  const runner = client ?? getPool();
+  const runner = (client ?? getPool()) as PgPool;
   await runner.query(`
     UPDATE bookings
     SET status = 'EXPIRED', updated_at = NOW()

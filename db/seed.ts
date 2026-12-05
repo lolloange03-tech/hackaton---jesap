@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Pool } from "pg";
+import { neonConfig, Pool as NeonPool } from "@neondatabase/serverless";
+import { Pool as PgPool } from "pg";
+import ws from "ws";
 
 function loadEnvLocal() {
   try {
@@ -24,19 +26,30 @@ function loadEnvLocal() {
 
 loadEnvLocal();
 
-const DATABASE_URL = process.env.DATABASE_URL;
-if (!DATABASE_URL) {
+const rawUrl = process.env.DATABASE_URL;
+if (!rawUrl) {
   console.error("Missing DATABASE_URL");
   process.exit(1);
 }
 
+const urlObj = new URL(rawUrl);
+urlObj.searchParams.delete("channel_binding");
+const DATABASE_URL = urlObj.toString();
+
+const isNeon = DATABASE_URL.includes("neon.tech");
 const isLocal =
   DATABASE_URL.includes("localhost") || DATABASE_URL.includes("127.0.0.1");
 
-const pool = new Pool({
-  connectionString: DATABASE_URL,
-  ssl: isLocal ? false : { rejectUnauthorized: false },
-});
+if (isNeon) {
+  neonConfig.webSocketConstructor = ws;
+}
+
+const pool = isNeon
+  ? new NeonPool({ connectionString: DATABASE_URL })
+  : new PgPool({
+      connectionString: DATABASE_URL,
+      ssl: isLocal ? false : { rejectUnauthorized: false },
+    });
 
 function futureSlot(daysAhead: number, hour: number, durationMin = 60) {
   const start = new Date();
@@ -59,7 +72,7 @@ async function main() {
       degree: "Magistrale in Ingegneria Informatica (Media 29.4)",
       bio: "Tutor peer per Algoritmi, Basi di Dati e Programmazione. Spiegazioni pratiche con esercizi d'esame reali.",
       subjects: ["Algoritmi e Strutture Dati", "Basi di Dati", "Programmazione Python"],
-      avatar_color: "#4F46E5",
+      avatar_color: "#0E5A4B",
     },
     {
       name: "Marco De Santis",
@@ -68,7 +81,7 @@ async function main() {
       degree: "Magistrale in Matematica Applicata (30L Analisi)",
       bio: "Aiuto studenti del primo e secondo anno a superare Analisi 1, Analisi 2 e Fisica 1 con metodo step-by-step.",
       subjects: ["Analisi Matematica 1", "Fisica 1", "Algebra Lineare"],
-      avatar_color: "#0D9488",
+      avatar_color: "#2F6B5E",
     },
     {
       name: "Sofia Conti",
@@ -77,7 +90,7 @@ async function main() {
       degree: "Magistrale in Finanza e Mercati (Media 29.1)",
       bio: "Sessioni mirate su bilanci, microeconomia e statistica inferenziale con simulazione delle prove scritte.",
       subjects: ["Economia Aziendale", "Microeconomia", "Statistica"],
-      avatar_color: "#D97706",
+      avatar_color: "#8A5A32",
     },
     {
       name: "Luca Moretti",
@@ -86,7 +99,7 @@ async function main() {
       degree: "Giurisprudenza — 5° anno",
       bio: "Ripasso schemi e simulazioni orali per Diritto Privato e Diritto Commerciale. Zero teoria dispersiva.",
       subjects: ["Diritto Privato", "Diritto Commerciale"],
-      avatar_color: "#7C3AED",
+      avatar_color: "#3F5368",
     },
   ];
 
@@ -111,7 +124,6 @@ async function main() {
     tutorIds[t.email] = res.rows[0].id;
   }
 
-  // Only seed slots if none exist yet so re-running seed is safe
   const { rows: existingSlots } = await pool.query<{ count: string }>(
     `SELECT COUNT(*)::text AS count FROM slots`
   );
