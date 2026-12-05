@@ -1,4 +1,5 @@
 import { query, withTransaction } from "./db";
+import { getStripe, isStripeConfigured } from "./stripe";
 import { createGoogleCalendarEvent } from "./google-calendar";
 import {
   buildReminderMessage,
@@ -94,7 +95,7 @@ async function logNotification(params: {
 export async function confirmBookingIdempotent(
   bookingId: string,
   options?: { paymentIntentId?: string | null; source?: string }
-): Promise<{ alreadyConfirmed: boolean; booking: EnrichedBooking | null }> {
+): Promise<{ alreadyConfirmed: boolean; booking: EnrichedBooking | null; refunded?: boolean }> {
   const transition = await withTransaction(async (client) => {
     const { rows } = await client.query<{
       id: string;
@@ -109,6 +110,33 @@ export async function confirmBookingIdempotent(
 
     if (current.status === "CONFIRMED") {
       return { found: true as const, alreadyConfirmed: true };
+    }
+
+    // Pagamento arrivato in ritardo (prenotazione già EXPIRED/CANCELLED/PAYMENT_FAILED):
+    // si conferma solo se lo slot è ancora libero, altrimenti NON si tocca lo slot dell'altro studente
+    // e il pagamento viene rimborsato (dopo la transazione).
+    if (current.status !== "PENDING_PAYMENT") {
+      const { rows: slotRows } = await client.query<{ status: string }>(
+        `SELECT status FROM slots WHERE id = $1 FOR UPDATE`,
+        [current.slot_id]
+      );
+      const { rows: others } = await client.query(
+        `SELECT 1 FROM bookings
+         WHERE slot_id = $1 AND id <> $2 AND status IN ('PENDING_PAYMENT', 'CONFIRMED')`,
+        [current.slot_id, bookingId]
+      );
+      if (slotRows[0]?.status === "BOOKED" || others.length > 0) {
+        await client.query(
+          `UPDATE bookings
+           SET failure_reason = $2, updated_at = NOW()
+           WHERE id = $1`,
+          [
+            bookingId,
+            "Il pagamento è arrivato dopo la scadenza della prenotazione e lo slot era già stato preso: ti abbiamo rimborsato l'intero importo.",
+          ]
+        );
+        return { found: true as const, alreadyConfirmed: false, lateConflict: true as const };
+      }
     }
 
     await client.query(
@@ -134,6 +162,11 @@ export async function confirmBookingIdempotent(
 
   if (!transition.found) {
     return { alreadyConfirmed: false, booking: null };
+  }
+
+  if ("lateConflict" in transition && transition.lateConflict) {
+    const refunded = await refundLatePayment(bookingId, options?.paymentIntentId ?? null);
+    return { alreadyConfirmed: false, booking: await getEnrichedBooking(bookingId), refunded };
   }
 
   const booking = await getEnrichedBooking(bookingId);
@@ -285,7 +318,9 @@ export async function releaseBookingSlot(
     ]);
 
     const current = rows[0];
-    if (!current || current.status === "CONFIRMED") {
+    // Solo una prenotazione PENDING_PAYMENT tiene lo slot: se è già CONFIRMED, EXPIRED, CANCELLED o
+    // PAYMENT_FAILED, lo slot potrebbe essere bloccato da un altro studente e NON va liberato.
+    if (!current || current.status !== "PENDING_PAYMENT") {
       return { released: false, email: current?.student_email ?? "" };
     }
 
@@ -415,4 +450,20 @@ export async function sendBookingReminder(
     channel: telegramSent ? "TELEGRAM" : "SYSTEM",
     detail,
   };
+}
+
+/** Rimborsa un pagamento arrivato quando lo slot era già di un altro studente. Idempotente. */
+async function refundLatePayment(bookingId: string, paymentIntentId: string | null): Promise<boolean> {
+  if (!paymentIntentId || !isStripeConfigured()) return false;
+  try {
+    await getStripe().refunds.create(
+      { payment_intent: paymentIntentId },
+      { idempotencyKey: `refund-late-${bookingId}` }
+    );
+    console.warn(`[booking] pagamento tardivo rimborsato: booking ${bookingId}`);
+    return true;
+  } catch (err) {
+    console.error(`[booking] rimborso fallito per booking ${bookingId}`, err);
+    return false;
+  }
 }

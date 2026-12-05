@@ -1087,7 +1087,7 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                   Prenota il tuo orario
                 </h1>
                 <p className="mt-1 text-sm text-[#4B5E59]">
-                  Lo slot resta riservato per 10 minuti mentre completi il pagamento.
+                  Lo slot resta riservato per 30 minuti mentre completi il pagamento.
                 </p>
               </div>
               <button

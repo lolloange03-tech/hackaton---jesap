@@ -69,8 +69,9 @@ export async function POST(
           source: "stripe_session_verify",
         });
         return NextResponse.json({
-          status: "CONFIRMED",
+          status: res.booking?.status ?? "CONFIRMED",
           alreadyConfirmed: res.alreadyConfirmed,
+          refunded: res.refunded ?? false,
           booking: res.booking,
         });
       }
@@ -143,8 +144,9 @@ export async function POST(
   });
 
   return NextResponse.json({
-    status: "CONFIRMED",
+    status: confirmed.booking?.status ?? "CONFIRMED",
     alreadyConfirmed: confirmed.alreadyConfirmed,
+    refunded: confirmed.refunded ?? false,
     booking: confirmed.booking,
   });
 }

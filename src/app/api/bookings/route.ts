@@ -175,7 +175,7 @@ export async function POST(req: Request) {
         );
       }
 
-      // Hold the slot for 10 minutes while payment completes
+      // Hold the slot (BRAND.slotHoldMinutes, > Stripe Checkout expiry) while payment completes
       await client.query(
         `
         UPDATE slots

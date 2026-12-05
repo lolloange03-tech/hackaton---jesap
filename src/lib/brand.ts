@@ -5,5 +5,5 @@ export const BRAND = {
   currency: "EUR",
   locale: "it-IT",
   timezone: "Europe/Rome",
-  slotHoldMinutes: 10,
+  slotHoldMinutes: 31, // > 30 min della Checkout Session Stripe: Stripe non può incassare uno slot già liberato
 } as const;
