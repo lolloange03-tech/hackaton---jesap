@@ -44,11 +44,19 @@ git checkout -b b/stripe-webhook       # lettera/attività
 npm run lint && npm run typecheck
 git push -u origin b/stripe-webhook
 ```
-Su GitHub aprite una pull request verso `main` e fate merge subito: non aspettate le revisioni degli altri.
+Su GitHub aprite una pull request verso `main` e avvisate A nel gruppo.
+
+**IMPORTANTE: il merge su `main` lo fa solo A, con il pulsante "Create a merge commit"** (non "Squash", non "Rebase").
+Vercel (piano gratuito) pubblica solo i commit del proprietario del progetto: un commit di B o C che arriva su `main`
+viene bloccato ("Deployment was blocked") e la versione online non si aggiorna. Con "Create a merge commit" fatto da A
+il commit finale è di A e il deploy parte. Per lo stesso motivo **non fate `git push` direttamente su `main`**.
 Scrivete nel gruppo "merge X su main, fate pull". Fate `git pull origin main` almeno ogni ora.
 
 **Segreti:** mai in git e mai nel gruppo. Le chiavi si passano solo in privato, a chi le deve mettere su Vercel.
 Prima del push: `git grep -nE "sk_(test|live)_|whsec_"` non deve restituire nulla.
+
+**Rete dell'evento:** la Wi-Fi blocca la porta 5432 (Postgres). In locale usate Docker; lo schema sul database
+online lo aggiorna A passando da HTTPS (driver Neon). Controllo rapido dell'app online: `https://hackaton-jesap.vercel.app/api/health`.
 
 **Attenzione:** le preview di Vercel (gli URL dei branch) sono protette da login,
 quindi Stripe e Telegram non le raggiungono. I webhook si provano solo sull'URL di produzione.
