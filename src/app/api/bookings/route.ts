@@ -256,7 +256,6 @@ export async function POST(req: Request) {
       const stripe = getStripe();
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
-        payment_method_types: ["card"],
         customer_email: studentEmail.toLowerCase(),
         expires_at: Math.floor(Date.now() / 1000) + 30 * 60, // Stripe minimum 30m
         line_items: [

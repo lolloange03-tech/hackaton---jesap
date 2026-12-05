@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --accent: #4f46e5;
 }
 
 @theme inline {
@@ -12,15 +13,69 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+}
+
+/* Modern Web Guidance: accessible focus indicator */
+:is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+/* Modern Web Guidance: form inputs prevent iOS zoom & maintain >=48px tap targets */
+.field-input {
+  font: inherit;
+  font-size: max(1rem, 1em);
+  min-height: 48px;
+}
+
+/* Modern Web Guidance: show validation styling ONLY after user interaction (:user-invalid) */
+.field-input:user-invalid {
+  border-color: #dc2626;
+  background-color: #fef2f2;
+}
+
+.field-input:user-valid {
+  border-color: #16a34a;
+}
+
+.field-error-msg {
+  display: none;
+}
+
+.field-input:user-invalid + .field-error-msg {
+  display: flex;
+}
+
+/* Modern Web Guidance: native <dialog> scroll containment & backdrop */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+}
+
+dialog::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Canonical visually-hidden utility */
+.visually-hidden {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
 }

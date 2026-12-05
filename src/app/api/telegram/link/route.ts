@@ -7,7 +7,7 @@ import {
   isTelegramConfigured,
   sendTelegramMessage,
 } from "@/lib/telegram";
-import { handleTelegramUpdate } from "../webhooks/telegram/route";
+import { handleTelegramUpdate } from "@/lib/telegram-updates";
 
 const linkSchema = z.object({
   mode: z.enum(["poll", "manual_tutor", "manual_booking"]).default("poll"),

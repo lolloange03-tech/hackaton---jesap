@@ -10,7 +10,10 @@ export async function GET(
   const booking = await getEnrichedBooking(id);
 
   if (!booking) {
-    return NextResponse.json({ error: "Prenotazione non trovata" }, { status: 404 });
+    return NextResponse.json(
+      { error: "BOOKING_NOT_FOUND", message: "Prenotazione non trovata." },
+      { status: 404 }
+    );
   }
 
   const ics = buildIcsContent({
