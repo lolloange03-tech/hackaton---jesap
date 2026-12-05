@@ -9,18 +9,15 @@ export function Navbar() {
   const isTutor = pathname.startsWith("/tutor");
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#E4E2DC] bg-white/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-30 border-b border-[#DFE2EC] bg-white/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
         <Link
           href="/"
-          className="flex items-center gap-2 text-[#142622] transition hover:opacity-80"
+          aria-label={`${BRAND.name}, torna alla home`}
+          className="flex items-center text-[#151A30] transition hover:opacity-80"
         >
-          <span
-            aria-hidden="true"
-            className="h-2.5 w-2.5 rounded-full bg-[#0E5A4B]"
-          />
-          <span className="font-editorial text-2xl font-medium tracking-tight">
-            {BRAND.name}
+          <span aria-hidden="true" className="font-editorial text-[26px] leading-none tracking-tight lowercase">
+            <span className="hl-mark">pass</span>ato
           </span>
         </Link>
 
@@ -29,8 +26,8 @@ export function Navbar() {
             href="/"
             className={`inline-flex min-h-10 items-center rounded-full px-4 text-sm font-medium transition ${
               !isTutor
-                ? "bg-[#EBF5F2] font-semibold text-[#0E5A4B]"
-                : "text-[#4B5E59] hover:text-[#142622]"
+                ? "bg-[#E8EDFC] font-semibold text-[#1F3FAE]"
+                : "text-[#5A607A] hover:text-[#151A30]"
             }`}
           >
             Trova un tutor
@@ -40,8 +37,8 @@ export function Navbar() {
             href="/tutor"
             className={`inline-flex min-h-10 items-center rounded-full px-4 text-sm font-medium transition ${
               isTutor
-                ? "bg-[#0E5A4B] font-semibold text-white"
-                : "border border-[#E4E2DC] text-[#142622] hover:border-[#0E5A4B] hover:text-[#0E5A4B]"
+                ? "bg-[#1F3FAE] font-semibold text-white"
+                : "border border-[#DFE2EC] text-[#151A30] hover:border-[#1F3FAE] hover:text-[#1F3FAE]"
             }`}
           >
             Area Tutor

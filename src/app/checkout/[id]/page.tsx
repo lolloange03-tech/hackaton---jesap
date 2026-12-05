@@ -111,7 +111,7 @@ export default function LocalStripeCheckoutPage({
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-[#E6DFD5] bg-white p-8 text-center text-sm text-slate-600">
+      <div className="mx-auto max-w-xl rounded-2xl border border-[#D5DAE8] bg-white p-8 text-center text-sm text-slate-600">
         Caricamento checkout Stripe Test Mode...
       </div>
     );
@@ -119,9 +119,9 @@ export default function LocalStripeCheckoutPage({
 
   if (!data) {
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-[#E6DFD5] bg-white p-8 text-center">
+      <div className="mx-auto max-w-xl rounded-2xl border border-[#D5DAE8] bg-white p-8 text-center">
         <p className="font-semibold text-slate-900">Prenotazione non trovata</p>
-        <Link href="/" className="mt-4 inline-block text-sm font-semibold text-[#1E4D40] underline">
+        <Link href="/" className="mt-4 inline-block text-sm font-semibold text-[#16246B] underline">
           Torna agli slot disponibili
         </Link>
       </div>
@@ -147,7 +147,7 @@ export default function LocalStripeCheckoutPage({
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-5">
         {/* Order Summary */}
-        <section className="rounded-2xl border border-[#E6DFD5] bg-white p-5 shadow-xs md:col-span-2">
+        <section className="rounded-2xl border border-[#D5DAE8] bg-white p-5 shadow-xs md:col-span-2">
           <h2 className="text-xs font-bold tracking-wider text-slate-500 uppercase">
             Riepilogo ordine
           </h2>
@@ -172,7 +172,7 @@ export default function LocalStripeCheckoutPage({
         </section>
 
         {/* Payment Form */}
-        <section className="rounded-2xl border border-[#E6DFD5] bg-white p-6 shadow-xs md:col-span-3">
+        <section className="rounded-2xl border border-[#D5DAE8] bg-white p-6 shadow-xs md:col-span-3">
           <div className="flex items-center justify-between">
             <h1 className="text-lg font-bold text-slate-900">Paga con carta</h1>
             <Lock className="h-4 w-4 text-slate-400" aria-hidden="true" />
@@ -295,7 +295,7 @@ export default function LocalStripeCheckoutPage({
             <button
               type="submit"
               disabled={processing || slotReleased}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1E4D40] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#163B31] disabled:opacity-50"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#16246B] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#121D57] disabled:opacity-50"
             >
               {processing ? "Elaborazione pagamento..." : `Paga ${formatEur(data.amount_cents)}`}
             </button>

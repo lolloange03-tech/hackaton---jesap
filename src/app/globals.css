@@ -1,19 +1,24 @@
 @import "tailwindcss";
 
 :root {
+  --hl: #ffe14d;
   --paper: #ffffff;
-  --stone: #f5f4f0;
-  --mint: #ebf5f2;
-  --ink: #142622;
-  --ink-muted: #4b5e59;
-  --hairline: #e4e2dc;
-  --brand: #0e5a4b;
-  --brand-hover: #0a4539;
-  --warm-tint: #fbf1e6;
+  --stone: #F2F4FB;
+  --mint: #E8EDFC;
+  --ink: #151A30;
+  --ink-muted: #5A607A;
+  --hairline: #DFE2EC;
+  --brand: #1F3FAE;
+  --brand-hover: #18338F;
+  --warm-tint: #FFF4C2;
 }
 
 * {
   box-sizing: border-box;
+}
+
+body {
+  overflow-x: clip;
 }
 
 html,
@@ -28,8 +33,8 @@ body {
 
 /* Impeccable craft floor: themed browser surfaces */
 ::selection {
-  background-color: #d3ebe3;
-  color: #0e5a4b;
+  background-color: #D3DCF7;
+  color: #1F3FAE;
 }
 
 a {
@@ -37,8 +42,41 @@ a {
 }
 
 .font-editorial {
-  font-family: var(--font-editorial), Georgia, "Times New Roman", serif;
-  letter-spacing: -0.02em;
+  font-family: var(--font-editorial), "Arial Black", Arial, sans-serif;
+  /* Archivo Black ha un solo peso: niente grassetto sintetico */
+  font-weight: 400 !important;
+  letter-spacing: -0.015em;
+}
+
+/* Passato: voti e prezzi scritti a penna */
+.font-hand {
+  font-family: var(--font-hand), "Brush Script MT", cursive;
+  font-weight: 700;
+  line-height: 0.85;
+}
+
+/* Passato: evidenziatore giallo sotto una parola */
+.hl-mark {
+  background: linear-gradient(transparent 58%, var(--hl) 58%);
+  padding: 0 0.04em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Fasce a tutta larghezza dentro <main> */
+.full-bleed {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+}
+
+html {
+  scroll-padding-top: 5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 .tabular-nums {
@@ -83,7 +121,7 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgb(20 38 34 / 0.45);
+  background: rgb(21 26 48 / 0.45);
   backdrop-filter: blur(4px);
 }
 

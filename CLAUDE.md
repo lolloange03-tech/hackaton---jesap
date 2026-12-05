@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# PeerStudy: tutoring peer-to-peer (Hackathon JESAP, 5 dicembre 2026)
+# Passato (ex PeerStudy): tutoring peer-to-peer (Hackathon JESAP, 5 dicembre 2026)
 
 Il tutor pubblica slot, lo studente prenota e paga (Stripe test mode, oppure il simulatore integrato se
 `STRIPE_SECRET_KEY` è vuota), conferma e promemoria partono in automatico (email/Telegram), con Google Calendar.

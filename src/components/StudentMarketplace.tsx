@@ -408,16 +408,16 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
           {/* Left Editorial Column: Headline + Real Candid Photo */}
           <div className="space-y-6 lg:sticky lg:top-24 lg:col-span-5">
             <div className="space-y-4">
-              <h1 className="font-editorial text-balance text-4xl leading-[1.1] font-medium text-[#142622] sm:text-5xl">
+              <h1 className="font-editorial text-balance text-4xl leading-[1.1] font-medium text-[#151A30] sm:text-5xl">
                 Trova lo studente giusto per preparare il prossimo esame.
               </h1>
-              <p className="max-w-md text-pretty text-base leading-relaxed text-[#4B5E59]">
+              <p className="max-w-md text-pretty text-base leading-relaxed text-[#5A607A]">
                 Rispondi a tre domande brevi per vedere i tutor compatibili con la tua materia e
                 prenotare subito senza creare un&nbsp;account.
               </p>
             </div>
 
-            <figure className="overflow-hidden rounded-2xl bg-[#F5F4F0]">
+            <figure className="overflow-hidden rounded-2xl bg-[#F2F4FB]">
               <img
                 src="/images/hero-study.jpg"
                 alt="Due studenti universitari che ripassano insieme con appunti e computer in biblioteca"
@@ -425,14 +425,14 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
               />
             </figure>
 
-            <p className="text-sm text-[#4B5E59]">
+            <p className="text-sm text-[#5A607A]">
               Blocco immediato dello slot al checkout, pagamento Stripe e promemoria automatici su
               Google Calendar e Telegram.
             </p>
           </div>
 
           {/* Right Interactive Matching Canvas */}
-          <div className="rounded-3xl bg-[#F5F4F0] p-6 sm:p-8 lg:col-span-7">
+          <div className="rounded-3xl bg-[#F2F4FB] p-6 sm:p-8 lg:col-span-7">
             {/* Minimal Progress Header */}
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -440,13 +440,13 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                   <button
                     type="button"
                     onClick={() => setQuizStep((s) => (s === 3 ? 2 : 1))}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-medium text-[#142622] ring-1 ring-[#E4E2DC] transition hover:ring-[#0E5A4B]"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-medium text-[#151A30] ring-1 ring-[#DFE2EC] transition hover:ring-[#1F3FAE]"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     Indietro
                   </button>
                 )}
-                <span className="tabular-nums text-sm font-medium text-[#4B5E59]">
+                <span className="tabular-nums text-sm font-medium text-[#5A607A]">
                   Domanda {quizStep} di 3
                 </span>
               </div>
@@ -454,7 +454,7 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
               <button
                 type="button"
                 onClick={() => setViewMode("catalog")}
-                className="text-sm font-medium text-[#0E5A4B] underline decoration-[#0E5A4B]/35 hover:decoration-[#0E5A4B]"
+                className="text-sm font-medium text-[#1F3FAE] underline decoration-[#1F3FAE]/35 hover:decoration-[#1F3FAE]"
               >
                 Vedi tutti gli slot ({slots.length})
               </button>
@@ -473,7 +473,7 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                 <span
                   key={step}
                   className={`h-1 rounded-full transition-colors duration-300 ${
-                    step <= quizStep ? "bg-[#0E5A4B]" : "bg-[#DEDCD4]"
+                    step <= quizStep ? "bg-[#1F3FAE]" : "bg-[#D9DDE8]"
                   }`}
                 />
               ))}
@@ -485,11 +485,11 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                 <h2
                   ref={stepHeadingRef}
                   tabIndex={-1}
-                  className="font-editorial text-2xl font-medium text-[#142622] outline-none sm:text-3xl"
+                  className="font-editorial text-2xl font-medium text-[#151A30] outline-none sm:text-3xl"
                 >
                   Su quale materia vuoi lavorare?
                 </h2>
-                <p className="mt-1.5 text-sm text-[#4B5E59]">
+                <p className="mt-1.5 text-sm text-[#5A607A]">
                   Scegli un esame per vedere subito chi ha disponibilità nei prossimi giorni.
                 </p>
 
@@ -507,23 +507,23 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                         }}
                         className={`group flex min-h-14 w-full items-center justify-between gap-4 rounded-2xl border px-5 py-3.5 text-left transition ${
                           active
-                            ? "border-[#0E5A4B] bg-[#EBF5F2]"
-                            : "border-[#E4E2DC] bg-white hover:border-[#0E5A4B]"
+                            ? "border-[#1F3FAE] bg-[#E8EDFC]"
+                            : "border-[#DFE2EC] bg-white hover:border-[#1F3FAE]"
                         }`}
                       >
-                        <span className="text-[15px] font-medium text-[#142622]">
+                        <span className="text-[15px] font-medium text-[#151A30]">
                           {subj}
                         </span>
                         <span className="flex shrink-0 items-center gap-3">
-                          <span className="tabular-nums text-xs text-[#4B5E59]">
+                          <span className="tabular-nums text-xs text-[#5A607A]">
                             {count} {count === 1 ? "orario" : "orari"}
                           </span>
                           <span
                             aria-hidden="true"
                             className={`flex h-5 w-5 items-center justify-center rounded-full border transition ${
                               active
-                                ? "border-[#0E5A4B] bg-[#0E5A4B] text-white"
-                                : "border-[#C7C4BC] group-hover:border-[#0E5A4B]"
+                                ? "border-[#1F3FAE] bg-[#1F3FAE] text-white"
+                                : "border-[#BFC5D6] group-hover:border-[#1F3FAE]"
                             }`}
                           >
                             {active && <Check className="h-3 w-3" />}
@@ -539,12 +539,12 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                       setQuizSubject("ALL");
                       setQuizStep(2);
                     }}
-                    className="flex min-h-14 w-full items-center justify-between gap-4 rounded-2xl border border-dashed border-[#C7C4BC] bg-transparent px-5 py-3.5 text-left transition hover:border-[#0E5A4B] hover:bg-white"
+                    className="flex min-h-14 w-full items-center justify-between gap-4 rounded-2xl border border-dashed border-[#BFC5D6] bg-transparent px-5 py-3.5 text-left transition hover:border-[#1F3FAE] hover:bg-white"
                   >
-                    <span className="text-[15px] font-medium text-[#142622]">
+                    <span className="text-[15px] font-medium text-[#151A30]">
                       Non ho ancora scelto, mostrami tutte le materie
                     </span>
-                    <span className="tabular-nums text-xs text-[#4B5E59]">
+                    <span className="tabular-nums text-xs text-[#5A607A]">
                       {slots.length} orari
                     </span>
                   </button>
@@ -555,17 +555,17 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
             {/* STEP 2 */}
             {quizStep === 2 && (
               <div key="step-2" className="step-reveal mt-8">
-                <p className="text-sm font-medium text-[#0E5A4B]">
+                <p className="text-sm font-medium text-[#1F3FAE]">
                   {quizSubject === "ALL" ? "Tutte le materie" : quizSubject}
                 </p>
                 <h2
                   ref={stepHeadingRef}
                   tabIndex={-1}
-                  className="font-editorial mt-1 text-2xl font-medium text-[#142622] outline-none sm:text-3xl"
+                  className="font-editorial mt-1 text-2xl font-medium text-[#151A30] outline-none sm:text-3xl"
                 >
                   Che tipo di supporto ti serve di più?
                 </h2>
-                <p className="mt-1.5 text-sm text-[#4B5E59]">
+                <p className="mt-1.5 text-sm text-[#5A607A]">
                   La tua scelta viene condivisa col tutor così la sessione parte già mirata.
                 </p>
 
@@ -583,15 +583,15 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                         }}
                         className={`group flex w-full items-center justify-between gap-4 rounded-2xl border px-5 py-4 text-left transition ${
                           active
-                            ? "border-[#0E5A4B] bg-[#EBF5F2]"
-                            : "border-[#E4E2DC] bg-white hover:border-[#0E5A4B]"
+                            ? "border-[#1F3FAE] bg-[#E8EDFC]"
+                            : "border-[#DFE2EC] bg-white hover:border-[#1F3FAE]"
                         }`}
                       >
                         <div className="space-y-0.5">
-                          <span className="block text-[15px] font-semibold text-[#142622]">
+                          <span className="block text-[15px] font-semibold text-[#151A30]">
                             {goal.title}
                           </span>
-                          <span className="block text-sm text-[#4B5E59]">
+                          <span className="block text-sm text-[#5A607A]">
                             {goal.subtitle}
                           </span>
                         </div>
@@ -599,8 +599,8 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                           aria-hidden="true"
                           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
                             active
-                              ? "border-[#0E5A4B] bg-[#0E5A4B] text-white"
-                              : "border-[#C7C4BC] group-hover:border-[#0E5A4B]"
+                              ? "border-[#1F3FAE] bg-[#1F3FAE] text-white"
+                              : "border-[#BFC5D6] group-hover:border-[#1F3FAE]"
                           }`}
                         >
                           {active && <Check className="h-3 w-3" />}
@@ -615,18 +615,18 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
             {/* STEP 3 */}
             {quizStep === 3 && (
               <div key="step-3" className="step-reveal mt-8">
-                <p className="text-sm font-medium text-[#0E5A4B]">
+                <p className="text-sm font-medium text-[#1F3FAE]">
                   {quizSubject === "ALL" ? "Tutte le materie" : quizSubject}
                   {selectedGoalObj ? `, ${selectedGoalObj.title.toLowerCase()}` : ""}
                 </p>
                 <h2
                   ref={stepHeadingRef}
                   tabIndex={-1}
-                  className="font-editorial mt-1 text-2xl font-medium text-[#142622] outline-none sm:text-3xl"
+                  className="font-editorial mt-1 text-2xl font-medium text-[#151A30] outline-none sm:text-3xl"
                 >
                   Come preferisci incontrare il tutor?
                 </h2>
-                <p className="mt-1.5 text-sm text-[#4B5E59]">
+                <p className="mt-1.5 text-sm text-[#5A607A]">
                   Subito dopo vedrai il profilo consigliato e potrai prenotare l&apos;orario libero.
                 </p>
 
@@ -639,17 +639,17 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                         setQuizMode(opt.id);
                         setViewMode("results");
                       }}
-                      className="group flex w-full items-center justify-between gap-4 rounded-2xl border border-[#E4E2DC] bg-white px-5 py-4 text-left transition hover:border-[#0E5A4B] hover:bg-[#EBF5F2]/60"
+                      className="group flex w-full items-center justify-between gap-4 rounded-2xl border border-[#DFE2EC] bg-white px-5 py-4 text-left transition hover:border-[#1F3FAE] hover:bg-[#E8EDFC]/60"
                     >
                       <div className="space-y-0.5">
-                        <span className="block text-[15px] font-semibold text-[#142622]">
+                        <span className="block text-[15px] font-semibold text-[#151A30]">
                           {opt.title}
                         </span>
-                        <span className="block text-sm text-[#4B5E59]">
+                        <span className="block text-sm text-[#5A607A]">
                           {opt.subtitle}
                         </span>
                       </div>
-                      <span className="shrink-0 rounded-full bg-[#0E5A4B] px-4 py-2 text-xs font-semibold text-white transition group-hover:bg-[#0A4539]">
+                      <span className="shrink-0 rounded-full bg-[#1F3FAE] px-4 py-2 text-xs font-semibold text-white transition group-hover:bg-[#18338F]">
                         Mostra tutor
                       </span>
                     </button>
@@ -667,25 +667,25 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
       {viewMode === "results" && (
         <section className="step-reveal space-y-8">
           {/* Calm Editorial Match Header */}
-          <div className="flex flex-col justify-between gap-6 border-b border-[#E4E2DC] pb-6 md:flex-row md:items-end">
+          <div className="flex flex-col justify-between gap-6 border-b border-[#DFE2EC] pb-6 md:flex-row md:items-end">
             <div className="space-y-2">
-              <h1 className="font-editorial text-3xl font-medium text-[#142622] sm:text-4xl">
+              <h1 className="font-editorial text-3xl font-medium text-[#151A30] sm:text-4xl">
                 {matchedTutors.length === 1
                   ? "Il tutor più compatibile con le tue risposte"
                   : `I ${matchedTutors.length} tutor più compatibili per te`}
               </h1>
-              <p className="text-sm text-[#4B5E59]">
+              <p className="text-sm text-[#5A607A]">
                 Selezione basata su:{" "}
-                <strong className="font-semibold text-[#142622]">
+                <strong className="font-semibold text-[#151A30]">
                   {quizSubject === "ALL" ? "tutte le materie" : quizSubject}
                 </strong>
                 {selectedGoalObj && (
                   <>
-                    , <strong className="font-semibold text-[#142622]">{selectedGoalObj.title.toLowerCase()}</strong>
+                    , <strong className="font-semibold text-[#151A30]">{selectedGoalObj.title.toLowerCase()}</strong>
                   </>
                 )}
                 ,{" "}
-                <strong className="font-semibold text-[#142622]">
+                <strong className="font-semibold text-[#151A30]">
                   {quizMode === "ONLINE"
                     ? "online"
                     : quizMode === "IN_PERSON"
@@ -700,14 +700,14 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
               <button
                 type="button"
                 onClick={resetQuiz}
-                className="min-h-11 rounded-full border border-[#E4E2DC] bg-white px-5 text-sm font-medium text-[#142622] transition hover:border-[#0E5A4B]"
+                className="min-h-11 rounded-full border border-[#DFE2EC] bg-white px-5 text-sm font-medium text-[#151A30] transition hover:border-[#1F3FAE]"
               >
                 Modifica risposte
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode("catalog")}
-                className="min-h-11 rounded-full bg-[#F5F4F0] px-5 text-sm font-medium text-[#142622] transition hover:bg-[#EAE8E1]"
+                className="min-h-11 rounded-full bg-[#F2F4FB] px-5 text-sm font-medium text-[#151A30] transition hover:bg-[#E6E9F1]"
               >
                 Tutti gli slot ({slots.length})
               </button>
@@ -715,23 +715,23 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
           </div>
 
           {matchedTutors.length === 0 ? (
-            <div className="rounded-3xl bg-[#F5F4F0] p-10 text-center">
-              <p className="font-editorial text-2xl font-medium text-[#142622]">
+            <div className="rounded-3xl bg-[#F2F4FB] p-10 text-center">
+              <p className="font-editorial text-2xl font-medium text-[#151A30]">
                 Tutti gli orari per questa materia risultano già prenotati
               </p>
-              <p className="mt-2 text-sm text-[#4B5E59]">
+              <p className="mt-2 text-sm text-[#5A607A]">
                 Puoi controllare gli altri tutor disponibili oppure cambiare materia.
               </p>
               <button
                 type="button"
                 onClick={() => setViewMode("catalog")}
-                className="mt-5 min-h-11 rounded-full bg-[#0E5A4B] px-6 text-sm font-semibold text-white"
+                className="mt-5 min-h-11 rounded-full bg-[#1F3FAE] px-6 text-sm font-semibold text-white"
               >
                 Esplora gli altri slot
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-[#E4E2DC]">
+            <div className="divide-y divide-[#DFE2EC]">
               {matchedTutors.map((group, idx) => {
                 const photo = getTutorPhoto(group.tutorName);
                 return (
@@ -760,34 +760,34 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                       <div className="space-y-3">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="tabular-nums rounded-full bg-[#EBF5F2] px-3 py-0.5 text-xs font-semibold text-[#0E5A4B]">
+                            <span className="tabular-nums rounded-full bg-[#E8EDFC] px-3 py-0.5 text-xs font-semibold text-[#1F3FAE]">
                               {group.matchScore}% compatibile
                             </span>
                             {idx === 0 && (
-                              <span className="rounded-full bg-[#FBF1E6] px-3 py-0.5 text-xs font-semibold text-[#8A4A1C]">
+                              <span className="rounded-full bg-[#FFF4C2] px-3 py-0.5 text-xs font-semibold text-[#6B5200]">
                                 Prima scelta
                               </span>
                             )}
                           </div>
-                          <h2 className="font-editorial mt-2 text-2xl font-medium text-[#142622]">
+                          <h2 className="font-editorial mt-2 text-2xl font-medium text-[#151A30]">
                             {group.tutorName}
                           </h2>
-                          <p className="text-sm text-[#4B5E59]">
+                          <p className="text-sm text-[#5A607A]">
                             {group.tutorDegree || group.tutorUniversity}
                           </p>
                         </div>
 
                         {group.tutorBio && (
-                          <p className="max-w-prose text-sm leading-relaxed text-[#2C3F3A]">
+                          <p className="max-w-prose text-sm leading-relaxed text-[#2E3555]">
                             {group.tutorBio}
                           </p>
                         )}
 
-                        <ul className="space-y-1.5 text-sm text-[#4B5E59]">
+                        <ul className="space-y-1.5 text-sm text-[#5A607A]">
                           {group.reasons.map((reason) => (
                             <li key={reason} className="flex items-start gap-2">
                               <Check
-                                className="mt-0.5 h-4 w-4 shrink-0 text-[#0E5A4B]"
+                                className="mt-0.5 h-4 w-4 shrink-0 text-[#1F3FAE]"
                                 aria-hidden="true"
                               />
                               <span>{reason}</span>
@@ -798,19 +798,19 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                     </div>
 
                     {/* Direct Available Time-Slots (Right) */}
-                    <div className="rounded-2xl bg-[#F5F4F0] p-5 lg:col-span-6">
+                    <div className="rounded-2xl bg-[#F2F4FB] p-5 lg:col-span-6">
                       <div className="flex items-baseline justify-between gap-2 pb-3">
-                        <h3 className="text-sm font-semibold text-[#142622]">
+                        <h3 className="text-sm font-semibold text-[#151A30]">
                           Prossimi orari liberi con {group.tutorName.split(" ")[0]}
                         </h3>
                         {!group.exactMatch && quizMode !== "ANY" && (
-                          <span className="text-xs text-[#8A4A1C]">
+                          <span className="text-xs text-[#6B5200]">
                             Alternativa più veloce disponibile
                           </span>
                         )}
                       </div>
 
-                      <div className="divide-y divide-[#E4E2DC] rounded-xl bg-white ring-1 ring-[#E4E2DC]">
+                      <div className="divide-y divide-[#DFE2EC] rounded-xl bg-white ring-1 ring-[#DFE2EC]">
                         {group.slots.map((slot) => {
                           const duration = getDurationMinutes(slot.start_time, slot.end_time);
                           return (
@@ -819,23 +819,23 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                               className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
                             >
                               <div className="space-y-0.5">
-                                <p className="tabular-nums text-sm font-semibold text-[#142622] capitalize">
+                                <p className="tabular-nums text-sm font-semibold text-[#151A30] capitalize">
                                   {formatSlotDate(slot.start_time)},{" "}
                                   {formatSlotTime(slot.start_time)} – {formatSlotTime(slot.end_time)}
                                 </p>
-                                <p className="text-xs text-[#4B5E59]">
+                                <p className="text-xs text-[#5A607A]">
                                   {slot.subject} ({duration} min,{" "}
                                   {slot.mode === "ONLINE" ? "online" : "in presenza"})
                                 </p>
                                 {slot.title && (
-                                  <p className="text-xs text-[#4B5E59]">{slot.title}</p>
+                                  <p className="text-xs text-[#5A607A]">{slot.title}</p>
                                 )}
                               </div>
 
                               <button
                                 type="button"
                                 onClick={() => openBookingModal(slot)}
-                                className="tabular-nums inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-[#0E5A4B] px-5 text-sm font-semibold text-white transition hover:bg-[#0A4539]"
+                                className="tabular-nums inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-[#1F3FAE] px-5 text-sm font-semibold text-white transition hover:bg-[#18338F]"
                               >
                                 Prenota {formatEur(slot.price_cents)}
                               </button>
@@ -857,12 +857,12 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
          ========================================================= */}
       {viewMode === "catalog" && (
         <section className="step-reveal space-y-8">
-          <div className="flex flex-col justify-between gap-4 border-b border-[#E4E2DC] pb-6 md:flex-row md:items-end">
+          <div className="flex flex-col justify-between gap-4 border-b border-[#DFE2EC] pb-6 md:flex-row md:items-end">
             <div>
-              <h1 className="font-editorial text-3xl font-medium text-[#142622] sm:text-4xl">
+              <h1 className="font-editorial text-3xl font-medium text-[#151A30] sm:text-4xl">
                 Tutti gli orari disponibili
               </h1>
-              <p className="mt-1 text-sm text-[#4B5E59]">
+              <p className="mt-1 text-sm text-[#5A607A]">
                 Scegli direttamente uno slot o usa il questionario per farti guidare.
               </p>
             </div>
@@ -870,7 +870,7 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
               <button
                 type="button"
                 onClick={resetQuiz}
-                className="min-h-11 rounded-full bg-[#EBF5F2] px-5 text-sm font-semibold text-[#0E5A4B] transition hover:bg-[#D9ECE6]"
+                className="min-h-11 rounded-full bg-[#E8EDFC] px-5 text-sm font-semibold text-[#1F3FAE] transition hover:bg-[#D9E1F8]"
               >
                 Usa il questionario guidato
               </button>
@@ -878,7 +878,7 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                 type="button"
                 onClick={refreshSlots}
                 disabled={isRefreshing}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#E4E2DC] bg-white px-4 text-sm font-medium text-[#142622] hover:border-[#0E5A4B] disabled:opacity-60"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#DFE2EC] bg-white px-4 text-sm font-medium text-[#151A30] hover:border-[#1F3FAE] disabled:opacity-60"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
@@ -897,7 +897,7 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                     Cerca materia, argomento o tutor
                   </label>
                   <Search
-                    className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#4B5E59]"
+                    className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#5A607A]"
                     aria-hidden="true"
                   />
                   <input
@@ -909,11 +909,11 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                     autoCorrect="off"
                     autoCapitalize="none"
                     spellCheck={false}
-                    className="min-h-12 w-full rounded-full border border-[#DCD9D0] bg-[#F5F4F0]/70 py-2.5 pr-4 pl-11 text-[#142622] placeholder:text-[#6B7B76]"
+                    className="min-h-12 w-full rounded-full border border-[#D5D9E4] bg-[#F2F4FB]/70 py-2.5 pr-4 pl-11 text-[#151A30] placeholder:text-[#6B7B76]"
                   />
                 </div>
 
-                <fieldset className="flex shrink-0 items-center gap-1 rounded-full bg-[#F5F4F0] p-1">
+                <fieldset className="flex shrink-0 items-center gap-1 rounded-full bg-[#F2F4FB] p-1">
                   <legend className="visually-hidden">Modalità lezione</legend>
                   {(
                     [
@@ -929,8 +929,8 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                       onClick={() => setSelectedMode(opt.id)}
                       className={`min-h-10 rounded-full px-4 text-sm font-medium transition ${
                         selectedMode === opt.id
-                          ? "bg-white font-semibold text-[#142622] shadow-2xs"
-                          : "text-[#4B5E59] hover:text-[#142622]"
+                          ? "bg-white font-semibold text-[#151A30] shadow-2xs"
+                          : "text-[#5A607A] hover:text-[#151A30]"
                       }`}
                     >
                       {opt.label}
@@ -950,8 +950,8 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                   onClick={() => setSelectedSubject("ALL")}
                   className={`min-h-9 rounded-full px-4 text-xs font-medium transition ${
                     selectedSubject === "ALL"
-                      ? "bg-[#142622] text-white"
-                      : "bg-[#F5F4F0] text-[#142622] hover:bg-[#EAE8E1]"
+                      ? "bg-[#151A30] text-white"
+                      : "bg-[#F2F4FB] text-[#151A30] hover:bg-[#E6E9F1]"
                   }`}
                 >
                   Tutte ({slots.length})
@@ -964,8 +964,8 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                     onClick={() => setSelectedSubject(subj)}
                     className={`min-h-9 rounded-full px-4 text-xs font-medium transition ${
                       selectedSubject === subj
-                        ? "bg-[#0E5A4B] text-white"
-                        : "bg-[#F5F4F0] text-[#142622] hover:bg-[#EAE8E1]"
+                        ? "bg-[#1F3FAE] text-white"
+                        : "bg-[#F2F4FB] text-[#151A30] hover:bg-[#E6E9F1]"
                     }`}
                   >
                     {subj}
@@ -976,8 +976,8 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
           </search>
 
           {filteredCatalogSlots.length === 0 ? (
-            <div className="rounded-3xl bg-[#F5F4F0] p-10 text-center">
-              <p className="font-medium text-[#142622]">
+            <div className="rounded-3xl bg-[#F2F4FB] p-10 text-center">
+              <p className="font-medium text-[#151A30]">
                 Nessuno slot corrisponde a questi filtri.
               </p>
               <button
@@ -987,13 +987,13 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                   setSelectedMode("ALL");
                   setSearchQuery("");
                 }}
-                className="mt-3 text-sm font-semibold text-[#0E5A4B] underline"
+                className="mt-3 text-sm font-semibold text-[#1F3FAE] underline"
               >
                 Mostra tutti gli orari disponibili
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-[#E4E2DC] border-t border-b border-[#E4E2DC]">
+            <div className="divide-y divide-[#DFE2EC] border-t border-b border-[#DFE2EC]">
               {filteredCatalogSlots.map((slot) => {
                 const duration = getDurationMinutes(slot.start_time, slot.end_time);
                 const photo = getTutorPhoto(slot.tutor_name);
@@ -1021,18 +1021,18 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
 
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-[#0E5A4B]">
+                          <span className="text-sm font-semibold text-[#1F3FAE]">
                             {slot.subject}
                           </span>
-                          <span className="text-xs text-[#4B5E59]">
+                          <span className="text-xs text-[#5A607A]">
                             {slot.mode === "ONLINE" ? "Online" : "In presenza"}
                           </span>
                         </div>
-                        <h2 className="font-editorial text-xl font-medium text-[#142622]">
+                        <h2 className="font-editorial text-xl font-medium text-[#151A30]">
                           {slot.title || `Lezione di ${slot.subject}`}
                         </h2>
-                        <p className="text-sm text-[#4B5E59]">
-                          Con <strong className="font-medium text-[#142622]">{slot.tutor_name}</strong>,{" "}
+                        <p className="text-sm text-[#5A607A]">
+                          Con <strong className="font-medium text-[#151A30]">{slot.tutor_name}</strong>,{" "}
                           {slot.tutor_degree || slot.tutor_university}
                         </p>
                       </div>
@@ -1040,11 +1040,11 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
 
                     <div className="flex flex-wrap items-center justify-between gap-4 md:shrink-0 md:justify-end">
                       <div className="md:text-right">
-                        <p className="tabular-nums text-sm font-semibold text-[#142622] capitalize">
+                        <p className="tabular-nums text-sm font-semibold text-[#151A30] capitalize">
                           {formatSlotDate(slot.start_time)}, {formatSlotTime(slot.start_time)} –{" "}
                           {formatSlotTime(slot.end_time)}
                         </p>
-                        <p className="tabular-nums text-xs text-[#4B5E59]">
+                        <p className="tabular-nums text-xs text-[#5A607A]">
                           {duration} min, {slot.location}
                         </p>
                       </div>
@@ -1052,7 +1052,7 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                       <button
                         type="button"
                         onClick={() => openBookingModal(slot)}
-                        className="tabular-nums inline-flex min-h-12 items-center justify-center rounded-full bg-[#0E5A4B] px-6 text-sm font-semibold text-white transition hover:bg-[#0A4539]"
+                        className="tabular-nums inline-flex min-h-12 items-center justify-center rounded-full bg-[#1F3FAE] px-6 text-sm font-semibold text-white transition hover:bg-[#18338F]"
                       >
                         Prenota {formatEur(slot.price_cents)}
                       </button>
@@ -1077,16 +1077,16 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
         }}
       >
         {activeSlot && (
-          <div className="max-h-[90dvh] overflow-y-auto rounded-3xl border border-[#E4E2DC] bg-white p-6 shadow-2xl sm:p-7">
+          <div className="max-h-[90dvh] overflow-y-auto rounded-3xl border border-[#DFE2EC] bg-white p-6 shadow-2xl sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h1
                   id="booking-dialog-title"
-                  className="font-editorial text-2xl font-medium text-[#142622]"
+                  className="font-editorial text-2xl font-medium text-[#151A30]"
                 >
                   Prenota il tuo orario
                 </h1>
-                <p className="mt-1 text-sm text-[#4B5E59]">
+                <p className="mt-1 text-sm text-[#5A607A]">
                   Lo slot resta riservato per 30 minuti mentre completi il pagamento.
                 </p>
               </div>
@@ -1095,25 +1095,25 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                 onClick={closeBookingModal}
                 disabled={isSubmitting}
                 aria-label="Chiudi finestra prenotazione"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-[#4B5E59] hover:bg-[#F5F4F0] hover:text-[#142622]"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-[#5A607A] hover:bg-[#F2F4FB] hover:text-[#151A30]"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
             {/* Selected Slot Summary */}
-            <div className="mt-5 rounded-2xl bg-[#F5F4F0] p-4 text-sm">
+            <div className="mt-5 rounded-2xl bg-[#F2F4FB] p-4 text-sm">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-semibold text-[#142622]">{activeSlot.subject}</span>
-                <span className="tabular-nums text-base font-bold text-[#0E5A4B]">
+                <span className="font-semibold text-[#151A30]">{activeSlot.subject}</span>
+                <span className="tabular-nums text-base font-bold text-[#1F3FAE]">
                   {formatEur(activeSlot.price_cents)}
                 </span>
               </div>
-              <p className="mt-1 text-[#2C3F3A]">Tutor: {activeSlot.tutor_name}</p>
-              <p className="tabular-nums mt-0.5 text-[#4B5E59] capitalize">
+              <p className="mt-1 text-[#2E3555]">Tutor: {activeSlot.tutor_name}</p>
+              <p className="tabular-nums mt-0.5 text-[#5A607A] capitalize">
                 {formatSlotRange(activeSlot.start_time, activeSlot.end_time)}
               </p>
-              <p className="mt-0.5 text-xs text-[#4B5E59]">{activeSlot.location}</p>
+              <p className="mt-0.5 text-xs text-[#5A607A]">{activeSlot.location}</p>
             </div>
 
             {bookingError && (
@@ -1146,7 +1146,7 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
               <div>
                 <label
                   htmlFor="student-name"
-                  className="mb-1 block text-sm font-medium text-[#142622]"
+                  className="mb-1 block text-sm font-medium text-[#151A30]"
                 >
                   Nome e cognome <span aria-hidden="true" className="text-[#B8332A]">*</span>
                 </label>
@@ -1162,7 +1162,7 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                   placeholder="Chiara Bianchi"
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
-                  className="field-input min-h-12 w-full rounded-xl border border-[#D4D1C8] bg-white px-3.5 py-2.5 text-[#142622]"
+                  className="field-input min-h-12 w-full rounded-xl border border-[#CDD2E0] bg-white px-3.5 py-2.5 text-[#151A30]"
                 />
                 <div className="field-error">
                   <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1173,11 +1173,11 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
               <div>
                 <label
                   htmlFor="student-email"
-                  className="mb-1 block text-sm font-medium text-[#142622]"
+                  className="mb-1 block text-sm font-medium text-[#151A30]"
                 >
                   Email <span aria-hidden="true" className="text-[#B8332A]">*</span>
                 </label>
-                <p id="email-hint" className="mb-1 text-xs text-[#4B5E59]">
+                <p id="email-hint" className="mb-1 text-xs text-[#5A607A]">
                   Dove riceverai conferma e invito Google Calendar.
                 </p>
                 <input
@@ -1194,7 +1194,7 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                   placeholder="chiara.bianchi@studenti.uniroma1.it"
                   value={studentEmail}
                   onChange={(e) => setStudentEmail(e.target.value)}
-                  className="field-input min-h-12 w-full rounded-xl border border-[#D4D1C8] bg-white px-3.5 py-2.5 text-[#142622]"
+                  className="field-input min-h-12 w-full rounded-xl border border-[#CDD2E0] bg-white px-3.5 py-2.5 text-[#151A30]"
                 />
                 <div className="field-error">
                   <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1205,9 +1205,9 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
               <div>
                 <label
                   htmlFor="student-notes"
-                  className="mb-1 block text-sm font-medium text-[#142622]"
+                  className="mb-1 block text-sm font-medium text-[#151A30]"
                 >
-                  Nota per il tutor <span className="font-normal text-[#4B5E59]">(facoltativa)</span>
+                  Nota per il tutor <span className="font-normal text-[#5A607A]">(facoltativa)</span>
                 </label>
                 <textarea
                   id="student-notes"
@@ -1217,7 +1217,7 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                   placeholder="Es. Vorrei rivedere gli integrali per parti."
                   value={studentNotes}
                   onChange={(e) => setStudentNotes(e.target.value)}
-                  className="w-full rounded-xl border border-[#D4D1C8] bg-white px-3.5 py-2.5 text-[#142622]"
+                  className="w-full rounded-xl border border-[#CDD2E0] bg-white px-3.5 py-2.5 text-[#151A30]"
                 />
               </div>
 
@@ -1226,14 +1226,14 @@ export function StudentMarketplace({ initialSlots, initialSubjects }: Props) {
                   type="button"
                   onClick={closeBookingModal}
                   disabled={isSubmitting}
-                  className="min-h-12 rounded-full border border-[#D4D1C8] bg-white px-5 text-sm font-medium text-[#142622] hover:bg-[#F5F4F0]"
+                  className="min-h-12 rounded-full border border-[#CDD2E0] bg-white px-5 text-sm font-medium text-[#151A30] hover:bg-[#F2F4FB]"
                 >
                   Annulla
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="tabular-nums inline-flex min-h-12 items-center justify-center rounded-full bg-[#0E5A4B] px-6 text-sm font-semibold text-white transition hover:bg-[#0A4539] disabled:opacity-60"
+                  className="tabular-nums inline-flex min-h-12 items-center justify-center rounded-full bg-[#1F3FAE] px-6 text-sm font-semibold text-white transition hover:bg-[#18338F] disabled:opacity-60"
                 >
                   {isSubmitting
                     ? "Blocco dello slot in corso..."

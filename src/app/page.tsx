@@ -1,6 +1,8 @@
 import { connection } from "next/server";
 import { query, releaseExpiredHolds } from "@/lib/db";
 import { PublicSlot, StudentMarketplace } from "@/components/StudentMarketplace";
+import { LandingHero } from "@/components/landing/LandingHero";
+import { LandingSections } from "@/components/landing/LandingSections";
 
 export default async function HomePage() {
   await connection();
@@ -34,5 +36,15 @@ export default async function HomePage() {
 
   const subjects = Array.from(new Set(rows.map((r) => r.subject))).sort();
 
-  return <StudentMarketplace initialSlots={rows} initialSubjects={subjects} />;
+  return (
+    <>
+      <LandingHero slots={rows} />
+      <div id="prenota" className="scroll-mt-20 pt-12 lg:pt-16">
+        <StudentMarketplace initialSlots={rows} initialSubjects={subjects} />
+      </div>
+      <div className="mt-20">
+        <LandingSections />
+      </div>
+    </>
+  );
 }
