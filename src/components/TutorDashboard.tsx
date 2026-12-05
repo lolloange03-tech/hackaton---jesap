@@ -46,6 +46,13 @@ interface TutorSummary {
   available_slots: number;
   confirmed_bookings: number;
   total_revenue_cents: number;
+  access_link?: string | null;
+}
+
+interface TutorSessionInfo {
+  demoMode: boolean;
+  authConfigured: boolean;
+  tutorId: string | null;
 }
 
 interface TutorSlot {
@@ -114,7 +121,9 @@ export function TutorDashboard() {
   const searchParams = useSearchParams();
   const initialTutorParam = searchParams.get("tutorId");
   const gcalStatus = searchParams.get("gcal");
+  const accessStatus = searchParams.get("access");
 
+  const [session, setSession] = useState<TutorSessionInfo | null>(null);
   const [tutors, setTutors] = useState<TutorSummary[]>([]);
   const [selectedTutorId, setSelectedTutorId] = useState<string>("");
   const [slots, setSlots] = useState<TutorSlot[]>([]);
@@ -172,23 +181,43 @@ export function TutorDashboard() {
     }
   }, [gcalStatus]);
 
+  useEffect(() => {
+    if (accessStatus === "invalid") {
+      setBanner({
+        type: "error",
+        text: "Link di accesso non valido o scaduto. Controlla di aver copiato il link completo.",
+      });
+    }
+  }, [accessStatus]);
+
   const loadTutorsAndHealth = useCallback(async (preferredId?: string) => {
-    const [tRes, hRes] = await Promise.all([
+    const [tRes, hRes, sRes] = await Promise.all([
       fetch("/api/tutors", { cache: "no-store" }),
       fetch("/api/health", { cache: "no-store" }),
+      fetch("/api/tutor-session", { cache: "no-store" }),
     ]);
 
     if (hRes.ok) {
       setHealth((await hRes.json()) as HealthInfo);
     }
 
+    // Se lo stato della sessione non è disponibile si assume "non collegato" (il server controlla comunque)
+    const sess: TutorSessionInfo = sRes.ok
+      ? ((await sRes.json()) as TutorSessionInfo)
+      : { demoMode: false, authConfigured: true, tutorId: null };
+    setSession(sess);
+
     if (tRes.ok) {
       const data = (await tRes.json()) as { tutors: TutorSummary[] };
-      setTutors(data.tutors);
+      // Fuori dalla modalità demo ogni tutor vede e gestisce solo se stesso
+      const visible = sess.demoMode
+        ? data.tutors
+        : data.tutors.filter((t) => t.id === sess.tutorId);
+      setTutors(visible);
       setSelectedTutorId((prev) => {
-        if (preferredId && data.tutors.some((t) => t.id === preferredId)) return preferredId;
-        if (prev && data.tutors.some((t) => t.id === prev)) return prev;
-        return data.tutors[0]?.id ?? "";
+        if (preferredId && visible.some((t) => t.id === preferredId)) return preferredId;
+        if (prev && visible.some((t) => t.id === prev)) return prev;
+        return visible[0]?.id ?? "";
       });
     }
   }, []);
@@ -391,7 +420,11 @@ export function TutorDashboard() {
           degree: newTutorDegree.trim(),
         }),
       });
-      const data = (await res.json()) as { tutor?: { id: string }; message?: string };
+      const data = (await res.json()) as {
+        tutor?: { id: string };
+        accessLink?: string | null;
+        message?: string;
+      };
       if (!res.ok || !data.tutor) {
         setBanner({ type: "error", text: data.message ?? "Errore nella creazione del profilo." });
         return;
@@ -402,10 +435,37 @@ export function TutorDashboard() {
       setNewTutorEmail("");
       setNewTutorDegree("");
       await loadTutorsAndHealth(data.tutor.id);
-      setBanner({ type: "success", text: `Profilo tutor "${createdName}" creato e selezionato.` });
+      setBanner({
+        type: "success",
+        text: data.accessLink
+          ? `Profilo tutor "${createdName}" creato. Salva questo link personale per rientrare in futuro: ${data.accessLink}`
+          : `Profilo tutor "${createdName}" creato e selezionato.`,
+      });
     } finally {
       setCreatingTutor(false);
     }
+  };
+
+  const handleCopyAccessLink = async () => {
+    const link = selectedTutor?.access_link;
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setBanner({
+        type: "success",
+        text: "Link di accesso copiato. Tienilo privato: chi lo ha può gestire il tuo profilo.",
+      });
+    } catch {
+      setBanner({ type: "info", text: `Il tuo link di accesso personale: ${link}` });
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/tutor-session", { method: "DELETE" });
+    setSlots([]);
+    setBookings([]);
+    setBanner(null);
+    await loadTutorsAndHealth();
   };
 
   // Skeleton state (Operate mode: zero centered spinners)
@@ -434,9 +494,54 @@ export function TutorDashboard() {
 
   const selectedPhoto = selectedTutor ? getTutorPhoto(selectedTutor.name) : null;
   const firstName = selectedTutor?.name.split(" ")[0] ?? "";
+  const demoMode = session?.demoMode ?? false;
+  const needsLogin = session !== null && !session.demoMode && !session.tutorId;
 
   return (
     <div className="space-y-8">
+      {needsLogin ? (
+        /* =========================================================
+            0. ACCESSO TUTOR (nessuna sessione e modalità demo spenta)
+           ========================================================= */
+        <section className="mx-auto max-w-xl space-y-5 py-10 text-center">
+          <h1 className="font-editorial text-3xl text-[#151A30]">Area tutor</h1>
+          {banner && (
+            <p
+              role={banner.type === "error" ? "alert" : "status"}
+              className={`rounded-2xl border px-4 py-3 text-sm ${
+                banner.type === "error"
+                  ? "border-rose-200 bg-rose-50 text-rose-950"
+                  : "border-[#D3DCF7] bg-[#E8EDFC] text-[#151A30]"
+              }`}
+            >
+              {banner.text}
+            </p>
+          )}
+          {session?.authConfigured === false ? (
+            <p className="text-[#5A607A]">
+              L&apos;accesso dei tutor non è ancora configurato su questo server
+              (manca la variabile <code>TUTOR_AUTH_SECRET</code>).
+            </p>
+          ) : (
+            <>
+              <p className="text-[#5A607A]">
+                Per gestire i tuoi slot e le prenotazioni apri il <strong>link di accesso
+                personale</strong> che hai ricevuto quando hai creato il profilo.
+              </p>
+              <p className="text-sm text-[#5A607A]">Non sei ancora un tutor?</p>
+              <button
+                type="button"
+                onClick={() => newTutorDialogRef.current?.showModal()}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#1F3FAE] px-6 text-sm font-semibold text-white transition hover:bg-[#18338F]"
+              >
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                Crea il tuo profilo tutor
+              </button>
+            </>
+          )}
+        </section>
+      ) : (
+      <>
       {/* =========================================================
           1. TUTOR PROFILE SWITCHER STRIP
          ========================================================= */}
@@ -478,14 +583,37 @@ export function TutorDashboard() {
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => newTutorDialogRef.current?.showModal()}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#DFE2EC] bg-white px-4 text-sm font-medium text-[#151A30] transition hover:border-[#1F3FAE] hover:text-[#1F3FAE]"
-        >
-          <UserPlus className="h-4 w-4" aria-hidden="true" />
-          Nuovo tutor
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedTutor?.access_link && (
+            <button
+              type="button"
+              onClick={handleCopyAccessLink}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#DFE2EC] bg-white px-4 text-sm font-medium text-[#151A30] transition hover:border-[#1F3FAE] hover:text-[#1F3FAE]"
+            >
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              Copia link di accesso
+            </button>
+          )}
+          {demoMode ? (
+            <button
+              type="button"
+              onClick={() => newTutorDialogRef.current?.showModal()}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#DFE2EC] bg-white px-4 text-sm font-medium text-[#151A30] transition hover:border-[#1F3FAE] hover:text-[#1F3FAE]"
+            >
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              Nuovo tutor
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#DFE2EC] bg-white px-4 text-sm font-medium text-[#151A30] transition hover:border-[#1F3FAE] hover:text-[#1F3FAE]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+              Esci
+            </button>
+          )}
+        </div>
       </div>
 
       {/* =========================================================
@@ -1211,6 +1339,8 @@ export function TutorDashboard() {
           </section>
         </aside>
       </div>
+      </>
+      )}
 
       {/* =========================================================
           NATIVE <dialog> FOR CREATING A NEW TUTOR

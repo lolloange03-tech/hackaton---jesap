@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { query, releaseExpiredHolds } from "@/lib/db";
+import { requireTutor } from "@/lib/tutor-auth";
 
 const createSlotSchema = z.object({
   tutorId: z.string().uuid("Tutor non valido"),
@@ -120,6 +121,9 @@ export async function POST(req: Request) {
     }
 
     const { tutorId, subject, title, mode, startTime, endTime, priceCents } = parsed.data;
+
+    const denied = requireTutor(req, tutorId);
+    if (denied) return denied;
     const start = new Date(startTime);
     const end = new Date(endTime);
 

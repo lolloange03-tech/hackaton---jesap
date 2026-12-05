@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sendBookingReminder } from "@/lib/booking-service";
 import { query } from "@/lib/db";
+import { requireBookingOwner } from "@/lib/tutor-auth";
 
 /**
  * Triggers automatic lesson reminders.
@@ -15,6 +16,9 @@ export async function POST(req: Request) {
     };
 
     if (body.bookingId) {
+      const denied = await requireBookingOwner(req, body.bookingId);
+      if (denied) return denied;
+
       const result = await sendBookingReminder(body.bookingId, Boolean(body.force));
       return NextResponse.json({ ok: true, count: result.sent ? 1 : 0, results: [result] });
     }

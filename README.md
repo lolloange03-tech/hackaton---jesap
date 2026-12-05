@@ -64,6 +64,16 @@ npm run db:seed
 npm run dev
 ```
 
+### Accesso tutor (link segreto)
+- Ogni tutor accede alla dashboard con un **link personale**
+  (`/api/tutor-session/login?t=<id>&k=<chiave>`) che imposta un cookie valido 30 giorni.
+- La chiave è una firma HMAC dell'ID del tutor con `TUTOR_AUTH_SECRET` (obbligatorio in produzione).
+  Cambiare il segreto invalida **tutti** i link e le sessioni.
+- Chi crea un nuovo profilo tutor riceve subito il proprio link; dalla dashboard c'è il pulsante **Copia link di accesso**.
+- Per i tutor già esistenti: `npm run tutor:links` (con `DATABASE_URL` e lo stesso `TUTOR_AUTH_SECRET` di produzione in `.env.local`).
+- **Modalità demo** (`DEMO_MODE=true`): dashboard aperta a tutti con il selettore dei tutor, come per la presentazione.
+  Le API dei tutor non controllano l'accesso: da spegnere dopo l'hackathon.
+
 ---
 
 ## Verifica Automatica (Test per i Giudici)
@@ -84,6 +94,10 @@ npm run dev
 
 ### Script di test inclusi
 Con l'app avviata (`npm run dev` o contro l'URL di produzione via `TEST_BASE_URL`):
+
+> Gli script creano e cancellano slot senza login: servono `DEMO_MODE=true` sul server.
+> `test:robustness` invia webhook Stripe non firmati: in produzione servono anche
+> `ALLOW_UNSIGNED_STRIPE_WEBHOOKS=true` (solo con Stripe in modalità simulatore).
 
 ```bash
 # Test 20 richieste parallele sullo stesso slot
