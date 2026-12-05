@@ -44,12 +44,14 @@ if (isNeon) {
   neonConfig.webSocketConstructor = ws;
 }
 
-const pool = isNeon
-  ? new NeonPool({ connectionString: DATABASE_URL })
-  : new PgPool({
-      connectionString: DATABASE_URL,
-      ssl: isLocal ? false : { rejectUnauthorized: false },
-    });
+const pool = (
+  isNeon
+    ? new NeonPool({ connectionString: DATABASE_URL })
+    : new PgPool({
+        connectionString: DATABASE_URL,
+        ssl: isLocal ? false : { rejectUnauthorized: false },
+      })
+) as PgPool;
 
 function futureSlot(daysAhead: number, hour: number, durationMin = 60) {
   const start = new Date();
