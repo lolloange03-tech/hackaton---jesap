@@ -295,7 +295,7 @@ export default function LocalStripeCheckoutPage({
             <button
               type="submit"
               disabled={processing || slotReleased}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1E4D40] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#163B31] disabled:opacity-50"
             >
               {processing ? "Elaborazione pagamento..." : `Paga ${formatEur(data.amount_cents)}`}
             </button>

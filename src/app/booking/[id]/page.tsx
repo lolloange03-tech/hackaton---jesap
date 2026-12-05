@@ -238,12 +238,12 @@ export default function BookingConfirmationPage({
             </p>
             {!isConfirmed && (
               <div className="pt-2">
-                <Link
-                  href="/"
-                  className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white hover:bg-slate-800"
-                >
-                  Scegli uno slot disponibile
-                </Link>
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center rounded-full bg-[#1E4D40] px-5 text-sm font-semibold text-white hover:bg-[#163B31]"
+          >
+            Scegli uno slot disponibile
+          </Link>
               </div>
             )}
           </div>
@@ -338,7 +338,7 @@ export default function BookingConfirmationPage({
                 href={booking.google_event_link ?? links.googleCalendarWebUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#1E4D40] px-4 text-sm font-semibold text-white hover:bg-[#163B31]"
               >
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 {booking.google_event_link ? "Apri evento" : "Aggiungi a Google Calendar"}

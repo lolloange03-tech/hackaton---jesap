@@ -375,9 +375,9 @@ export function TutorDashboard() {
       {/* Header & Tutor Switcher */}
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Dashboard Tutor
-          </h1>
+            <h1 className="font-editorial text-2xl font-semibold tracking-tight text-[#1C2B27]">
+              Dashboard Tutor
+            </h1>
           <p className="mt-0.5 text-sm text-slate-600">
             Pubblica slot prenotabili, monitora incassi e sincronizza Google Calendar e Telegram.
           </p>
@@ -679,7 +679,7 @@ export function TutorDashboard() {
             <button
               type="submit"
               disabled={creatingSlot}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1E4D40] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#163B31] disabled:opacity-60"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               {creatingSlot ? "Pubblicazione in corso..." : "Pubblica slot"}
@@ -1078,7 +1078,7 @@ export function TutorDashboard() {
               <button
                 type="submit"
                 disabled={creatingTutor}
-                className="min-h-11 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                className="min-h-11 rounded-full bg-[#1E4D40] px-5 text-sm font-semibold text-white hover:bg-[#163B31] disabled:opacity-50"
               >
                 {creatingTutor ? "Salvataggio..." : "Crea tutor"}
               </button>

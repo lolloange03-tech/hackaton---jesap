@@ -1,21 +1,23 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
 import { BRAND } from "@/lib/brand";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const fraunces = Fraunces({
+  variable: "--font-serif",
   subsets: ["latin"],
+  weight: ["500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
-  title: `${BRAND.name} — Tutoring peer-to-peer universitario`,
+  title: `${BRAND.name} — Trova il tutor universitario giusto per te`,
   description: BRAND.tagline,
 };
 
@@ -25,18 +27,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="it"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900">
+    <html lang="it" className={`${fraunces.variable} ${plusJakarta.variable}`}>
+      <body className="min-h-dvh bg-[#FAF8F5] text-[#1C2B27] antialiased">
         <Navbar />
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
           {children}
         </main>
-        <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
-          {BRAND.name} · Tutoring peer-to-peer · Pagamenti protetti Stripe Test Mode · Anti double-booking Postgres ACID
-        </footer>
       </body>
     </html>
   );
