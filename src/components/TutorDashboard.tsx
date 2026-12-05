@@ -358,7 +358,7 @@ export function TutorDashboard() {
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-[#E6DFD5] bg-white p-8 text-center text-sm text-slate-600">
+      <div className="rounded-2xl border border-[#D5DAE8] bg-white p-8 text-center text-sm text-slate-600">
         Caricamento Dashboard Tutor...
       </div>
     );
@@ -373,9 +373,9 @@ export function TutorDashboard() {
   return (
     <div className="space-y-6">
       {/* Header & Tutor Switcher */}
-      <section className="flex flex-col gap-4 rounded-2xl border border-[#E6DFD5] bg-white p-5 shadow-xs md:flex-row md:items-center md:justify-between">
+      <section className="flex flex-col gap-4 rounded-2xl border border-[#D5DAE8] bg-white p-5 shadow-xs md:flex-row md:items-center md:justify-between">
         <div>
-            <h1 className="font-editorial text-2xl font-semibold tracking-tight text-[#1C2B27]">
+            <h1 className="font-editorial text-2xl font-semibold tracking-tight text-[#1B2140]">
               Dashboard Tutor
             </h1>
           <p className="mt-0.5 text-sm text-slate-600">
@@ -422,7 +422,7 @@ export function TutorDashboard() {
               ? "border-emerald-200 bg-emerald-50 text-emerald-900"
               : banner.type === "error"
               ? "border-rose-200 bg-rose-50 text-rose-900"
-              : "border-[#C6DFD4] bg-[#EAF3EF] text-[#1C2B27]"
+              : "border-[#C3CEF0] bg-[#EAEFFC] text-[#1B2140]"
           }`}
         >
           <div className="flex items-start gap-2.5">
@@ -447,17 +447,17 @@ export function TutorDashboard() {
       {/* KPI Cards */}
       {selectedTutor && (
         <section aria-label="Metriche tutor" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <div className="rounded-2xl border border-[#E6DFD5] bg-white p-4 shadow-xs">
+          <div className="rounded-2xl border border-[#D5DAE8] bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
               <span>Slot disponibili</span>
-              <Clock className="h-4 w-4 text-[#1E4D40]" aria-hidden="true" />
+              <Clock className="h-4 w-4 text-[#16246B]" aria-hidden="true" />
             </div>
             <p className="mt-2 text-2xl font-bold text-slate-900">
               {selectedTutor.available_slots}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#E6DFD5] bg-white p-4 shadow-xs">
+          <div className="rounded-2xl border border-[#D5DAE8] bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
               <span>Lezioni confermate</span>
               <Users className="h-4 w-4 text-emerald-600" aria-hidden="true" />
@@ -467,7 +467,7 @@ export function TutorDashboard() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#E6DFD5] bg-white p-4 shadow-xs">
+          <div className="rounded-2xl border border-[#D5DAE8] bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
               <span>Incasso confermato</span>
               <Euro className="h-4 w-4 text-amber-600" aria-hidden="true" />
@@ -477,7 +477,7 @@ export function TutorDashboard() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#E6DFD5] bg-white p-4 shadow-xs">
+          <div className="rounded-2xl border border-[#D5DAE8] bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
               <span>Integrazioni</span>
               <CheckCircle2 className="h-4 w-4 text-sky-600" aria-hidden="true" />
@@ -509,9 +509,9 @@ export function TutorDashboard() {
       {/* Main 2-Column Workspace: Create Slot + Integrations */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Publish New Slot Form */}
-        <section className="rounded-2xl border border-[#E6DFD5] bg-white p-6 shadow-xs lg:col-span-7">
+        <section className="rounded-2xl border border-[#D5DAE8] bg-white p-6 shadow-xs lg:col-span-7">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-            <Plus className="h-5 w-5 text-[#1E4D40]" aria-hidden="true" />
+            <Plus className="h-5 w-5 text-[#16246B]" aria-hidden="true" />
             Pubblica un nuovo slot
           </h2>
           <p className="mt-0.5 text-sm text-slate-600">
@@ -608,7 +608,7 @@ export function TutorDashboard() {
                       key={m}
                       className={`flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border text-sm font-semibold transition ${
                         durationMin === m
-                          ? "border-[#1E4D40] bg-[#EAF3EF] text-[#1E4D40]"
+                          ? "border-[#16246B] bg-[#EAEFFC] text-[#16246B]"
                           : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                       }`}
                     >
@@ -639,7 +639,7 @@ export function TutorDashboard() {
                       key={opt.id}
                       className={`flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border text-sm font-semibold transition ${
                         mode === opt.id
-                          ? "border-[#1E4D40] bg-[#EAF3EF] text-[#1E4D40]"
+                          ? "border-[#16246B] bg-[#EAEFFC] text-[#16246B]"
                           : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                       }`}
                     >
@@ -679,7 +679,7 @@ export function TutorDashboard() {
             <button
               type="submit"
               disabled={creatingSlot}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1E4D40] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#163B31] disabled:opacity-60"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#16246B] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#121D57] disabled:opacity-60"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               {creatingSlot ? "Pubblicazione in corso..." : "Pubblica slot"}
@@ -690,10 +690,10 @@ export function TutorDashboard() {
         {/* Integrations Panel (Google Calendar + Telegram Bot) */}
         <aside className="space-y-4 lg:col-span-5">
           {/* Google Calendar Integration */}
-          <section className="rounded-2xl border border-[#E6DFD5] bg-white p-5 shadow-xs">
+          <section className="rounded-2xl border border-[#D5DAE8] bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                <Calendar className="h-5 w-5 text-[#1E4D40]" aria-hidden="true" />
+                <Calendar className="h-5 w-5 text-[#16246B]" aria-hidden="true" />
                 Sync Google Calendar
               </h2>
               <span
@@ -713,7 +713,7 @@ export function TutorDashboard() {
             {selectedTutor && (
               <a
                 href={`/api/google/auth?tutorId=${encodeURIComponent(selectedTutor.id)}`}
-                className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#C6DFD4] bg-[#EAF3EF] px-4 text-sm font-semibold text-[#1E4D40] hover:bg-[#DCECE5]"
+                className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#C3CEF0] bg-[#EAEFFC] px-4 text-sm font-semibold text-[#16246B] hover:bg-[#DCE3F8]"
               >
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 {selectedTutor.google_connected
@@ -724,7 +724,7 @@ export function TutorDashboard() {
           </section>
 
           {/* Telegram Bot Integration */}
-          <section className="rounded-2xl border border-[#E6DFD5] bg-white p-5 shadow-xs">
+          <section className="rounded-2xl border border-[#D5DAE8] bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
                 <Send className="h-5 w-5 text-sky-600" aria-hidden="true" />
@@ -794,7 +794,7 @@ export function TutorDashboard() {
 
           {/* Environment Status Overview */}
           {health && (
-            <section className="rounded-2xl border border-[#E6DFD5] bg-slate-50 p-4 text-xs text-slate-600">
+            <section className="rounded-2xl border border-[#D5DAE8] bg-slate-50 p-4 text-xs text-slate-600">
               <p className="font-bold text-slate-800">Stato ambiente</p>
               <ul className="mt-2 space-y-1">
                 <li>
@@ -828,7 +828,7 @@ export function TutorDashboard() {
       </div>
 
       {/* Published Slots Table */}
-      <section className="rounded-2xl border border-[#E6DFD5] bg-white p-6 shadow-xs">
+      <section className="rounded-2xl border border-[#D5DAE8] bg-white p-6 shadow-xs">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-slate-900">
             I tuoi slot pubblicati ({slots.length})
@@ -836,7 +836,7 @@ export function TutorDashboard() {
           <button
             type="button"
             onClick={() => void loadTutorData(selectedTutorId)}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#E6DFD5] px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#D5DAE8] px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Aggiorna
@@ -851,7 +851,7 @@ export function TutorDashboard() {
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[640px] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#E6DFD5] text-xs font-semibold text-slate-500 uppercase">
+                <tr className="border-b border-[#D5DAE8] text-xs font-semibold text-slate-500 uppercase">
                   <th className="py-2.5 pr-4">Materia & Argomento</th>
                   <th className="py-2.5 pr-4">Data e ora</th>
                   <th className="py-2.5 pr-4">Prezzo</th>
@@ -878,7 +878,7 @@ export function TutorDashboard() {
                           s.status === "AVAILABLE"
                             ? "bg-emerald-50 text-emerald-700"
                             : s.status === "BOOKED"
-                            ? "bg-[#EAF3EF] text-[#1E4D40]"
+                            ? "bg-[#EAEFFC] text-[#16246B]"
                             : "bg-amber-50 text-amber-800"
                         }`}
                       >
@@ -915,7 +915,7 @@ export function TutorDashboard() {
       </section>
 
       {/* Bookings & Reminders Table */}
-      <section className="rounded-2xl border border-[#E6DFD5] bg-white p-6 shadow-xs">
+      <section className="rounded-2xl border border-[#D5DAE8] bg-white p-6 shadow-xs">
         <h2 className="text-lg font-bold text-slate-900">
           Prenotazioni ricevute ({bookings.length})
         </h2>
@@ -928,7 +928,7 @@ export function TutorDashboard() {
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[720px] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#E6DFD5] text-xs font-semibold text-slate-500 uppercase">
+                <tr className="border-b border-[#D5DAE8] text-xs font-semibold text-slate-500 uppercase">
                   <th className="py-2.5 pr-4">Studente</th>
                   <th className="py-2.5 pr-4">Lezione</th>
                   <th className="py-2.5 pr-4">Importo</th>
@@ -986,7 +986,7 @@ export function TutorDashboard() {
                         )}
                         <Link
                           href={`/booking/${b.id}`}
-                          className="inline-flex min-h-9 items-center rounded-lg border border-[#E6DFD5] px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          className="inline-flex min-h-9 items-center rounded-lg border border-[#D5DAE8] px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                         >
                           Apri
                         </Link>
@@ -1078,7 +1078,7 @@ export function TutorDashboard() {
               <button
                 type="submit"
                 disabled={creatingTutor}
-                className="min-h-11 rounded-full bg-[#1E4D40] px-5 text-sm font-semibold text-white hover:bg-[#163B31] disabled:opacity-50"
+                className="min-h-11 rounded-full bg-[#16246B] px-5 text-sm font-semibold text-white hover:bg-[#121D57] disabled:opacity-50"
               >
                 {creatingTutor ? "Salvataggio..." : "Crea tutor"}
               </button>

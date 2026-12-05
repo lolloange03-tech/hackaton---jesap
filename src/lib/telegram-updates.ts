@@ -88,7 +88,7 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
 
     await sendTelegramMessage(
       chatId,
-      `👋 <b>Benvenuto sul bot PeerStudy!</b>\n\nIl tuo Chat ID è: <code>${chatId}</code>\nPuoi usarlo nella piattaforma per ricevere conferme istantanee e promemoria automatici delle tue lezioni.`
+      `👋 <b>Benvenuto sul bot di Passato!</b>\n\nIl tuo Chat ID è: <code>${chatId}</code>\nPuoi usarlo nella piattaforma per ricevere conferme istantanee e promemoria automatici delle tue lezioni.`
     );
     return { handled: true, kind: "welcome" };
   }
