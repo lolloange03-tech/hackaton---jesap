@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { formatEur, formatSlotRange, getInitials } from "@/lib/format";
+import { NextLessonCard } from "@/components/NextLessonCard";
 
 interface TutorSummary {
   id: string;
@@ -442,6 +443,16 @@ export function TutorDashboard() {
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
+      )}
+
+      {/* Prossima lezione in evidenza */}
+      {selectedTutor && (
+        <NextLessonCard
+          bookings={bookings}
+          slots={slots}
+          busy={busyIntegration}
+          onSendReminder={handleSendReminder}
+        />
       )}
 
       {/* KPI Cards */}

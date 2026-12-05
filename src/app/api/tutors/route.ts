@@ -55,6 +55,11 @@ export async function GET() {
     const tutors = rows.map((t) => ({
       ...t,
       telegram_deep_link: getTelegramDeepLink(t.telegram_link_token),
+      // Nomi usati dalla Dashboard Tutor (TutorSummary): senza questi le metriche risultavano vuote / "NaN €"
+      available_slots: t.available_slots_count,
+      confirmed_bookings: t.confirmed_bookings_count,
+      total_revenue_cents: t.revenue_cents,
+      telegram_connected: Boolean(t.telegram_chat_id),
     }));
 
     return NextResponse.json({ tutors });
