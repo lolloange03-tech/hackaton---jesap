@@ -1,8 +1,7 @@
-import type { NextRequest } from "next/server";
 import { pool } from "@/lib/db";
 
 /** GET /api/health -> stato dell'app e del database (non espone mai la connection string). */
-export async function GET(_req: NextRequest) {
+export async function GET() {
   const url = process.env.DATABASE_URL;
   const config = {
     databaseUrlSet: Boolean(url),
