@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, GraduationCap, LayoutDashboard } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 
 export function Navbar() {
@@ -10,48 +9,42 @@ export function Navbar() {
   const isTutor = pathname.startsWith("/tutor");
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#E6DFD5] bg-[#FAF8F5]/92 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 border-b border-[#E4E2DC] bg-white/95 backdrop-blur-sm">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
         <Link
           href="/"
-          className="flex items-center gap-2.5 rounded-full text-[#1C2B27] transition hover:opacity-85"
+          className="flex items-center gap-2 text-[#142622] transition hover:opacity-80"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1E4D40] text-[#FAF8F5] shadow-xs">
-            <GraduationCap className="h-5 w-5" aria-hidden="true" />
+          <span
+            aria-hidden="true"
+            className="h-2.5 w-2.5 rounded-full bg-[#0E5A4B]"
+          />
+          <span className="font-editorial text-2xl font-medium tracking-tight">
+            {BRAND.name}
           </span>
-          <div className="leading-tight">
-            <span className="font-editorial block text-lg font-semibold tracking-tight">
-              {BRAND.name}
-            </span>
-            <span className="hidden text-[11px] font-medium text-[#52635E] sm:block">
-              Tutoring peer-to-peer
-            </span>
-          </div>
         </Link>
 
-        <nav aria-label="Navigazione principale" className="flex items-center gap-2">
+        <nav aria-label="Navigazione principale" className="flex items-center gap-1 sm:gap-2">
           <Link
             href="/"
-            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${
+            className={`inline-flex min-h-10 items-center rounded-full px-4 text-sm font-medium transition ${
               !isTutor
-                ? "bg-[#1E4D40] text-white shadow-xs"
-                : "text-[#384B46] hover:bg-[#EFEAE1]"
+                ? "bg-[#EBF5F2] font-semibold text-[#0E5A4B]"
+                : "text-[#4B5E59] hover:text-[#142622]"
             }`}
           >
-            <Compass className="h-4 w-4" aria-hidden="true" />
-            <span>Trova il tuo tutor</span>
+            Trova un tutor
           </Link>
 
           <Link
             href="/tutor"
-            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${
+            className={`inline-flex min-h-10 items-center rounded-full px-4 text-sm font-medium transition ${
               isTutor
-                ? "bg-[#1E4D40] text-white shadow-xs"
-                : "text-[#384B46] hover:bg-[#EFEAE1]"
+                ? "bg-[#0E5A4B] font-semibold text-white"
+                : "border border-[#E4E2DC] text-[#142622] hover:border-[#0E5A4B] hover:text-[#0E5A4B]"
             }`}
           >
-            <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
-            <span>Area Tutor</span>
+            Area Tutor
           </Link>
         </nav>
       </div>

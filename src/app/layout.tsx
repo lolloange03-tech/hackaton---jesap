@@ -1,23 +1,23 @@
 import type { Metadata } from "next";
-import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { DM_Sans, Newsreader } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
 import { BRAND } from "@/lib/brand";
 import "./globals.css";
 
-const fraunces = Fraunces({
-  variable: "--font-serif",
+const newsreader = Newsreader({
+  variable: "--font-editorial",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["400", "500", "600"],
 });
 
-const plusJakarta = Plus_Jakarta_Sans({
-  variable: "--font-sans",
+const dmSans = DM_Sans({
+  variable: "--font-body",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
-  title: `${BRAND.name} — Trova il tutor universitario giusto per te`,
+  title: `${BRAND.name} — Tutoring universitario peer-to-peer`,
   description: BRAND.tagline,
 };
 
@@ -27,10 +27,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="it" className={`${fraunces.variable} ${plusJakarta.variable}`}>
-      <body className="min-h-dvh bg-[#FAF8F5] text-[#1C2B27] antialiased">
+    <html lang="it" className={`${newsreader.variable} ${dmSans.variable}`}>
+      <body className="min-h-dvh bg-white text-[#142622] antialiased">
         <Navbar />
-        <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:py-12">
           {children}
         </main>
       </body>

@@ -1,16 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #faf8f5;
-  --surface: #ffffff;
-  --surface-warm: #f3efe8;
-  --surface-sage: #eaf3ef;
-  --ink: #1c2b27;
-  --muted: #52635e;
-  --border: #e6dfd5;
-  --primary: #1e4d40;
-  --primary-hover: #163b31;
-  --accent: #d97746;
+  --paper: #ffffff;
+  --stone: #f5f4f0;
+  --mint: #ebf5f2;
+  --ink: #142622;
+  --ink-muted: #4b5e59;
+  --hairline: #e4e2dc;
+  --brand: #0e5a4b;
+  --brand-hover: #0a4539;
+  --warm-tint: #fbf1e6;
 }
 
 * {
@@ -19,15 +18,53 @@
 
 html,
 body {
-  background-color: var(--bg);
+  background-color: var(--paper);
   color: var(--ink);
-  font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-body), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   line-height: 1.55;
+  caret-color: var(--brand);
   -webkit-font-smoothing: antialiased;
 }
 
+/* Impeccable craft floor: themed browser surfaces */
+::selection {
+  background-color: #d3ebe3;
+  color: #0e5a4b;
+}
+
+a {
+  text-underline-offset: 4px;
+}
+
 .font-editorial {
-  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+  font-family: var(--font-editorial), Georgia, "Times New Roman", serif;
+  letter-spacing: -0.02em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* One authored quiet transition when quiz step changes */
+@keyframes stepReveal {
+  from {
+    opacity: 0.2;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.step-reveal {
+  animation: stepReveal 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-reveal {
+    animation: none;
+  }
 }
 
 /* Modern Web Guidance: Native <dialog> scroll containment & backdrop */
@@ -37,7 +74,7 @@ dialog:modal {
   padding: 0;
   border: none;
   background: transparent;
-  max-width: min(94vw, 34rem);
+  max-width: min(94vw, 33rem);
   width: 100%;
   max-height: 90dvh;
   overflow: visible;
@@ -46,8 +83,8 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgb(28 43 39 / 0.5);
-  backdrop-filter: blur(5px);
+  background: rgb(20 38 34 / 0.45);
+  backdrop-filter: blur(4px);
 }
 
 /* Modern Web Guidance: Accessible inputs & validation ONLY after user interaction */
@@ -63,13 +100,13 @@ select:focus-visible,
 textarea:focus-visible,
 button:focus-visible,
 a:focus-visible {
-  outline: 3px solid #1e4d40;
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
 .field-input:is(:user-invalid, .user-invalid-fallback) {
-  border-color: #c83e37;
-  background-color: #fdf2f2;
+  border-color: #b8332a;
+  background-color: #fef6f5;
 }
 
 .field-input:is(:user-invalid, .user-invalid-fallback) + .field-error {
@@ -77,7 +114,7 @@ a:focus-visible {
 }
 
 .field-input:user-valid {
-  border-color: #1e6b52;
+  border-color: var(--brand);
 }
 
 .field-error {
@@ -86,7 +123,7 @@ a:focus-visible {
   gap: 0.375rem;
   margin-top: 0.375rem;
   font-size: 0.875rem;
-  color: #a62b24;
+  color: #a12922;
 }
 
 .visually-hidden:where(:not(:focus-within, :active)) {
