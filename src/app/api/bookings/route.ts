@@ -30,6 +30,14 @@ export async function GET(req: Request) {
     const tutorId = searchParams.get("tutorId")?.trim();
     const slotId = searchParams.get("slotId")?.trim();
 
+    // Mai restituire tutte le prenotazioni senza filtro
+    if (!tutorId && !slotId) {
+      return NextResponse.json(
+        { error: "MISSING_FILTER", message: "Specifica tutorId o slotId." },
+        { status: 400 }
+      );
+    }
+
     const conditions: string[] = [];
     const params: unknown[] = [];
 
@@ -48,7 +56,7 @@ export async function GET(req: Request) {
       `
       SELECT
         b.id, b.slot_id, b.student_name, b.student_email, b.student_notes,
-        b.student_telegram_chat_id, b.telegram_link_token, b.status,
+        b.student_telegram_chat_id, b.status,
         b.amount_cents, b.currency, b.google_event_id, b.google_event_link,
         b.confirmation_sent_at, b.reminder_sent_at, b.failure_reason,
         b.created_at, b.updated_at,

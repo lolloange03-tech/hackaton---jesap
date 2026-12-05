@@ -17,6 +17,11 @@ export async function POST(req: Request) {
   const signature = req.headers.get("stripe-signature");
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
 
+  // Webhook non firmati ammessi SOLO in sviluppo locale (o se abilitati esplicitamente)
+  const allowUnsigned =
+    process.env.NODE_ENV !== "production" ||
+    process.env.ALLOW_UNSIGNED_STRIPE_WEBHOOKS === "true";
+
   let event: {
     id: string;
     type: string;
@@ -41,8 +46,13 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+  } else if (!allowUnsigned) {
+    return NextResponse.json(
+      { error: "WEBHOOK_NOT_CONFIGURED", message: "Webhook Stripe non configurato." },
+      { status: 503 }
+    );
   } else {
-    // Local testing / unsigned webhook fallback when STRIPE_WEBHOOK_SECRET is not set
+    // Local testing / unsigned webhook fallback (solo sviluppo)
     try {
       const parsed = JSON.parse(rawBody) as Partial<typeof event>;
       if (!parsed.id || !parsed.type || !parsed.data?.object) {
@@ -82,49 +92,60 @@ export async function POST(req: Request) {
   const metadata = (obj.metadata as Record<string, string> | undefined) ?? {};
   const bookingId = metadata.bookingId;
 
-  switch (event.type) {
-    case "checkout.session.completed": {
-      const session = obj as unknown as Stripe.Checkout.Session;
-      const targetBookingId = bookingId ?? (await findBookingIdBySession(session.id));
-      if (targetBookingId) {
-        await confirmBookingIdempotent(targetBookingId, {
-          paymentIntentId:
-            typeof session.payment_intent === "string"
-              ? session.payment_intent
-              : session.payment_intent?.id ?? null,
-          source: "stripe_webhook",
-        });
+  try {
+    switch (event.type) {
+      case "checkout.session.completed": {
+        const session = obj as unknown as Stripe.Checkout.Session;
+        const targetBookingId = bookingId ?? (await findBookingIdBySession(session.id));
+        if (targetBookingId) {
+          await confirmBookingIdempotent(targetBookingId, {
+            paymentIntentId:
+              typeof session.payment_intent === "string"
+                ? session.payment_intent
+                : session.payment_intent?.id ?? null,
+            source: "stripe_webhook",
+          });
+        }
+        break;
       }
-      break;
-    }
 
-    case "checkout.session.expired": {
-      const session = obj as unknown as Stripe.Checkout.Session;
-      const targetBookingId = bookingId ?? (await findBookingIdBySession(session.id));
-      if (targetBookingId) {
-        await releaseBookingSlot(targetBookingId, {
-          status: "EXPIRED",
-          reason: "Sessione Stripe scaduta — slot rilasciato automaticamente.",
-        });
+      case "checkout.session.expired": {
+        const session = obj as unknown as Stripe.Checkout.Session;
+        const targetBookingId = bookingId ?? (await findBookingIdBySession(session.id));
+        if (targetBookingId) {
+          await releaseBookingSlot(targetBookingId, {
+            status: "EXPIRED",
+            reason: "Sessione Stripe scaduta — slot rilasciato automaticamente.",
+          });
+        }
+        break;
       }
-      break;
-    }
 
-    case "payment_intent.payment_failed": {
-      const pi = obj as unknown as Stripe.PaymentIntent;
-      const lastError =
-        pi.last_payment_error?.message ?? "Carta rifiutata durante il pagamento.";
-      if (bookingId) {
-        await releaseBookingSlot(bookingId, {
-          status: "PAYMENT_FAILED",
-          reason: lastError,
-        });
+      case "payment_intent.payment_failed": {
+        const pi = obj as unknown as Stripe.PaymentIntent;
+        const lastError =
+          pi.last_payment_error?.message ?? "Carta rifiutata durante il pagamento.";
+        if (bookingId) {
+          await releaseBookingSlot(bookingId, {
+            status: "PAYMENT_FAILED",
+            reason: lastError,
+          });
+        }
+        break;
       }
-      break;
-    }
 
-    default:
-      break;
+      default:
+        break;
+    }
+  } catch (err) {
+    // Se l'elaborazione fallisce, togliamo l'evento dai "già elaborati"
+    // così il retry automatico di Stripe lo riprocessa (l'elaborazione è idempotente).
+    console.error("Stripe webhook processing failed:", err);
+    await query(`DELETE FROM stripe_events WHERE event_id = $1`, [event.id]);
+    return NextResponse.json(
+      { error: "PROCESSING_FAILED", message: "Errore nell'elaborazione dell'evento." },
+      { status: 500 }
+    );
   }
 
   return NextResponse.json({
