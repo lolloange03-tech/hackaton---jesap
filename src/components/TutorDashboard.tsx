@@ -7,19 +7,28 @@ import {
   AlertCircle,
   Bell,
   Calendar,
+  Check,
   CheckCircle2,
   Clock,
-  Euro,
   ExternalLink,
+  MapPin,
   Plus,
   RefreshCw,
   Send,
   Trash2,
   UserPlus,
-  Users,
+  Video,
   X,
 } from "lucide-react";
-import { formatEur, formatSlotRange, getInitials } from "@/lib/format";
+import {
+  formatEur,
+  formatSlotDate,
+  formatSlotRange,
+  formatSlotTime,
+  getDurationMinutes,
+  getInitials,
+} from "@/lib/format";
+import { getTutorPhoto } from "@/lib/tutor-avatars";
 import { NextLessonCard } from "@/components/NextLessonCard";
 
 interface TutorSummary {
@@ -84,6 +93,23 @@ function getDefaultTomorrowDate(): string {
   return d.toISOString().slice(0, 10);
 }
 
+function getDateTileParts(iso: string): { weekday: string; day: string; month: string } {
+  const d = new Date(iso);
+  const weekday = new Intl.DateTimeFormat("it-IT", {
+    weekday: "short",
+    timeZone: "Europe/Rome",
+  }).format(d);
+  const day = new Intl.DateTimeFormat("it-IT", {
+    day: "numeric",
+    timeZone: "Europe/Rome",
+  }).format(d);
+  const month = new Intl.DateTimeFormat("it-IT", {
+    month: "short",
+    timeZone: "Europe/Rome",
+  }).format(d);
+  return { weekday, day, month };
+}
+
 export function TutorDashboard() {
   const searchParams = useSearchParams();
   const initialTutorParam = searchParams.get("tutorId");
@@ -95,6 +121,8 @@ export function TutorDashboard() {
   const [bookings, setBookings] = useState<TutorBooking[]>([]);
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState<"slots" | "bookings">("slots");
   const [banner, setBanner] = useState<{ type: "success" | "error" | "info"; text: string } | null>(
     null
   );
@@ -110,9 +138,11 @@ export function TutorDashboard() {
   const [priceEur, setPriceEur] = useState("18");
   const [creatingSlot, setCreatingSlot] = useState(false);
 
-  // Telegram manual chat ID link state
+  // Integrations state
   const [tutorChatId, setTutorChatId] = useState("");
   const [busyIntegration, setBusyIntegration] = useState(false);
+  const [sendingReminderId, setSendingReminderId] = useState<string | null>(null);
+  const [deletingSlotId, setDeletingSlotId] = useState<string | null>(null);
 
   // New Tutor Dialog
   const newTutorDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -127,17 +157,17 @@ export function TutorDashboard() {
     if (gcalStatus === "connected") {
       setBanner({
         type: "success",
-        text: "Google Calendar collegato! Ogni nuova prenotazione creerà automaticamente l'evento sul calendario del tutor con invito allo studente.",
+        text: "Google Calendar collegato. Ogni nuova prenotazione creerà automaticamente l'evento con invito email allo studente.",
       });
     } else if (gcalStatus === "not_configured") {
       setBanner({
         type: "info",
-        text: "Per attivare Google OAuth imposta GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET in .env.local. Il link rapido Google Calendar e il file .ics funzionano comunque subito!",
+        text: "Per attivare Google OAuth imposta GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nelle variabili d'ambiente.",
       });
     } else if (gcalStatus === "error") {
       setBanner({
         type: "error",
-        text: "Errore durante il collegamento a Google Calendar. Verifica i redirect URI nella Google Cloud Console.",
+        text: "Collegamento a Google Calendar non completato. Riprova e conferma i permessi richiesti.",
       });
     }
   }, [gcalStatus]);
@@ -165,22 +195,27 @@ export function TutorDashboard() {
 
   const loadTutorData = useCallback(async (tutorId: string) => {
     if (!tutorId) return;
-    const [sRes, bRes] = await Promise.all([
-      fetch(`/api/slots?tutorId=${encodeURIComponent(tutorId)}&includeAll=true`, {
-        cache: "no-store",
-      }),
-      fetch(`/api/bookings?tutorId=${encodeURIComponent(tutorId)}`, {
-        cache: "no-store",
-      }),
-    ]);
+    setRefreshing(true);
+    try {
+      const [sRes, bRes] = await Promise.all([
+        fetch(`/api/slots?tutorId=${encodeURIComponent(tutorId)}&includeAll=true`, {
+          cache: "no-store",
+        }),
+        fetch(`/api/bookings?tutorId=${encodeURIComponent(tutorId)}`, {
+          cache: "no-store",
+        }),
+      ]);
 
-    if (sRes.ok) {
-      const data = (await sRes.json()) as { slots: TutorSlot[] };
-      setSlots(data.slots);
-    }
-    if (bRes.ok) {
-      const data = (await bRes.json()) as { bookings: TutorBooking[] };
-      setBookings(data.bookings);
+      if (sRes.ok) {
+        const data = (await sRes.json()) as { slots: TutorSlot[] };
+        setSlots(data.slots);
+      }
+      if (bRes.ok) {
+        const data = (await bRes.json()) as { bookings: TutorBooking[] };
+        setBookings(data.bookings);
+      }
+    } finally {
+      setRefreshing(false);
     }
   }, []);
 
@@ -194,12 +229,21 @@ export function TutorDashboard() {
     }
   }, [selectedTutorId, loadTutorData]);
 
+  // Pre-fill subject from the selected tutor's primary subject when switching
+  useEffect(() => {
+    if (selectedTutor?.subjects?.[0]) {
+      setSubject(selectedTutor.subjects[0]);
+    }
+  }, [selectedTutor?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleCreateSlot = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!selectedTutorId || creatingSlot) return;
 
     const form = e.currentTarget;
     if (!form.checkValidity()) {
+      const firstInvalid = form.querySelector<HTMLElement>(":invalid");
+      firstInvalid?.focus();
       form.reportValidity();
       return;
     }
@@ -229,14 +273,15 @@ export function TutorDashboard() {
 
       const data = (await res.json()) as { message?: string };
       if (!res.ok) {
-        setBanner({ type: "error", text: data.message ?? "Impossibile creare lo slot." });
+        setBanner({ type: "error", text: data.message ?? "Impossibile pubblicare lo slot." });
         return;
       }
 
       setTitle("");
+      setActiveTab("slots");
       setBanner({
         type: "success",
-        text: "Slot pubblicato! Ora è immediatamente prenotabile nella pagina studenti.",
+        text: "Slot pubblicato. È già visibile e prenotabile dagli studenti.",
       });
       await Promise.all([loadTutorData(selectedTutorId), loadTutorsAndHealth(selectedTutorId)]);
     } finally {
@@ -245,19 +290,24 @@ export function TutorDashboard() {
   };
 
   const handleDeleteSlot = async (slotId: string) => {
+    setDeletingSlotId(slotId);
     setBanner(null);
-    const res = await fetch(`/api/slots/${slotId}`, { method: "DELETE" });
-    const data = (await res.json()) as { message?: string };
-    if (!res.ok) {
-      setBanner({ type: "error", text: data.message ?? "Impossibile eliminare lo slot." });
-      return;
+    try {
+      const res = await fetch(`/api/slots/${slotId}`, { method: "DELETE" });
+      const data = (await res.json()) as { message?: string };
+      if (!res.ok) {
+        setBanner({ type: "error", text: data.message ?? "Impossibile rimuovere lo slot." });
+        return;
+      }
+      setBanner({ type: "info", text: "Slot rimosso dal calendario." });
+      await Promise.all([loadTutorData(selectedTutorId), loadTutorsAndHealth(selectedTutorId)]);
+    } finally {
+      setDeletingSlotId(null);
     }
-    setBanner({ type: "info", text: "Slot rimosso." });
-    await Promise.all([loadTutorData(selectedTutorId), loadTutorsAndHealth(selectedTutorId)]);
   };
 
   const handleSendReminder = async (bookingId: string) => {
-    setBusyIntegration(true);
+    setSendingReminderId(bookingId);
     setBanner(null);
     try {
       const res = await fetch("/api/reminders/run", {
@@ -268,11 +318,11 @@ export function TutorDashboard() {
       const json = (await res.json()) as { results?: Array<{ detail?: string }> };
       setBanner({
         type: "success",
-        text: json.results?.[0]?.detail ?? "Promemoria inviato!",
+        text: json.results?.[0]?.detail ?? "Promemoria inviato.",
       });
       await loadTutorData(selectedTutorId);
     } finally {
-      setBusyIntegration(false);
+      setSendingReminderId(null);
     }
   };
 
@@ -296,7 +346,7 @@ export function TutorDashboard() {
       setBanner({
         type: "success",
         text: data.testSent
-          ? "Telegram tutor collegato e messaggio di verifica inviato!"
+          ? "Telegram collegato e messaggio di verifica inviato in chat."
           : "Chat ID Telegram salvato sul profilo tutor.",
       });
       await loadTutorsAndHealth(selectedTutorId);
@@ -318,7 +368,7 @@ export function TutorDashboard() {
       setBanner({
         type: data.ok ? "success" : "error",
         text: data.ok
-          ? `Bot sincronizzato (${data.processed ?? 0} comandi elaborati).`
+          ? `Bot sincronizzato (${data.processed ?? 0} aggiornamenti elaborati).`
           : data.message ?? "Impossibile sincronizzare il bot.",
       });
       await loadTutorsAndHealth(selectedTutorId);
@@ -343,24 +393,35 @@ export function TutorDashboard() {
       });
       const data = (await res.json()) as { tutor?: { id: string }; message?: string };
       if (!res.ok || !data.tutor) {
-        setBanner({ type: "error", text: data.message ?? "Errore creazione tutor." });
+        setBanner({ type: "error", text: data.message ?? "Errore nella creazione del profilo." });
         return;
       }
       newTutorDialogRef.current?.close();
+      const createdName = newTutorName.trim();
       setNewTutorName("");
       setNewTutorEmail("");
       setNewTutorDegree("");
       await loadTutorsAndHealth(data.tutor.id);
-      setBanner({ type: "success", text: `Profilo tutor "${newTutorName}" creato!` });
+      setBanner({ type: "success", text: `Profilo tutor "${createdName}" creato e selezionato.` });
     } finally {
       setCreatingTutor(false);
     }
   };
 
+  // Skeleton state (Operate mode: zero centered spinners)
   if (loading) {
     return (
-      <div className="rounded-2xl border border-[#D5DAE8] bg-white p-8 text-center text-sm text-slate-600">
-        Caricamento Dashboard Tutor...
+      <div className="space-y-8 animate-pulse" aria-busy="true" aria-label="Caricamento Area Tutor">
+        <div className="flex gap-2">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-11 w-36 rounded-full bg-[#F2F4FB]" />
+          ))}
+        </div>
+        <div className="h-32 rounded-3xl bg-[#F2F4FB]" />
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+          <div className="h-96 rounded-3xl bg-[#F2F4FB] lg:col-span-7" />
+          <div className="h-96 rounded-3xl bg-[#F2F4FB] lg:col-span-5" />
+        </div>
       </div>
     );
   }
@@ -371,64 +432,134 @@ export function TutorDashboard() {
       ? `https://t.me/${botUsername}?start=${encodeURIComponent(selectedTutor.telegram_link_token)}`
       : null;
 
+  const selectedPhoto = selectedTutor ? getTutorPhoto(selectedTutor.name) : null;
+  const firstName = selectedTutor?.name.split(" ")[0] ?? "";
+
   return (
-    <div className="space-y-6">
-      {/* Header & Tutor Switcher */}
-      <section className="flex flex-col gap-4 rounded-2xl border border-[#D5DAE8] bg-white p-5 shadow-xs md:flex-row md:items-center md:justify-between">
-        <div>
-            <h1 className="font-editorial text-2xl font-semibold tracking-tight text-[#1B2140]">
-              Dashboard Tutor
-            </h1>
-          <p className="mt-0.5 text-sm text-slate-600">
-            Pubblica slot prenotabili, monitora incassi e sincronizza Google Calendar e Telegram.
-          </p>
+    <div className="space-y-8">
+      {/* =========================================================
+          1. TUTOR PROFILE SWITCHER STRIP
+         ========================================================= */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Seleziona profilo tutor">
+          {tutors.map((t) => {
+            const active = t.id === selectedTutorId;
+            const photo = getTutorPhoto(t.name);
+            return (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelectedTutorId(t.id)}
+                className={`inline-flex min-h-11 items-center gap-2.5 rounded-full border pr-4 pl-1.5 text-sm font-medium transition ${
+                  active
+                    ? "border-[#1F3FAE] bg-[#E8EDFC] font-semibold text-[#151A30]"
+                    : "border-[#DFE2EC] bg-white text-[#5A607A] hover:border-[#1F3FAE]/50 hover:text-[#151A30]"
+                }`}
+              >
+                {photo ? (
+                  <img
+                    src={photo}
+                    alt=""
+                    className="h-8 w-8 rounded-full object-cover"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold text-white"
+                    style={{ backgroundColor: t.avatar_color }}
+                  >
+                    {getInitials(t.name)}
+                  </span>
+                )}
+                <span>{t.name}</span>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2">
-            <label htmlFor="tutor-select" className="text-xs font-semibold text-slate-600">
-              Profilo attivo:
-            </label>
-            <select
-              id="tutor-select"
-              value={selectedTutorId}
-              onChange={(e) => setSelectedTutorId(e.target.value)}
-              className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900"
-            >
-              {tutors.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
+        <button
+          type="button"
+          onClick={() => newTutorDialogRef.current?.showModal()}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#DFE2EC] bg-white px-4 text-sm font-medium text-[#151A30] transition hover:border-[#1F3FAE] hover:text-[#1F3FAE]"
+        >
+          <UserPlus className="h-4 w-4" aria-hidden="true" />
+          Nuovo tutor
+        </button>
+      </div>
+
+      {/* =========================================================
+          2. TUTOR IDENTITY + UNIFIED METRICS BAR
+         ========================================================= */}
+      {selectedTutor && (
+        <section className="flex flex-col justify-between gap-6 border-b border-[#DFE2EC] pb-8 lg:flex-row lg:items-center">
+          <div className="flex items-center gap-4">
+            {selectedPhoto ? (
+              <img
+                src={selectedPhoto}
+                alt={`Ritratto di ${selectedTutor.name}`}
+                className="h-16 w-16 shrink-0 rounded-2xl object-cover ring-1 ring-[#DFE2EC]"
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-white"
+                style={{ backgroundColor: selectedTutor.avatar_color }}
+              >
+                {getInitials(selectedTutor.name)}
+              </div>
+            )}
+
+            <div className="min-w-0">
+              <h1 className="font-editorial text-2xl text-[#151A30] sm:text-3xl">
+                Area tutor di <span className="hl-mark">{firstName}</span>
+              </h1>
+              <p className="mt-0.5 truncate text-sm text-[#5A607A]">
+                {selectedTutor.degree || selectedTutor.university} · {selectedTutor.email}
+              </p>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => newTutorDialogRef.current?.showModal()}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-          >
-            <UserPlus className="h-4 w-4" aria-hidden="true" />
-            Nuovo tutor
-          </button>
-        </div>
-      </section>
+          {/* Unified Restrained Metrics Strip */}
+          <dl className="grid grid-cols-3 divide-x divide-[#DFE2EC] rounded-2xl bg-[#F2F4FB] px-2 py-3.5 sm:px-4">
+            <div className="px-3 sm:px-5">
+              <dt className="text-xs font-medium text-[#5A607A]">Slot liberi</dt>
+              <dd className="tabular-nums mt-1 text-2xl font-bold text-[#151A30]">
+                {selectedTutor.available_slots}
+              </dd>
+            </div>
+            <div className="px-3 sm:px-5">
+              <dt className="text-xs font-medium text-[#5A607A]">Lezioni pagate</dt>
+              <dd className="tabular-nums mt-1 text-2xl font-bold text-[#151A30]">
+                {selectedTutor.confirmed_bookings}
+              </dd>
+            </div>
+            <div className="px-3 sm:px-5">
+              <dt className="text-xs font-medium text-[#5A607A]">Incasso</dt>
+              <dd className="tabular-nums mt-1 text-2xl font-bold text-[#1F3FAE]">
+                {formatEur(selectedTutor.total_revenue_cents)}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      )}
 
+      {/* Status Toast / Feedback Banner */}
       {banner && (
         <div
-          role="status"
+          role={banner.type === "error" ? "alert" : "status"}
           aria-live="polite"
-          className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+          className={`flex items-start justify-between gap-3 rounded-2xl border px-4 py-3.5 text-sm ${
             banner.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-950"
               : banner.type === "error"
-              ? "border-rose-200 bg-rose-50 text-rose-900"
-              : "border-[#C3CEF0] bg-[#EAEFFC] text-[#1B2140]"
+              ? "border-rose-200 bg-rose-50 text-rose-950"
+              : "border-[#D3DCF7] bg-[#E8EDFC] text-[#151A30]"
           }`}
         >
           <div className="flex items-start gap-2.5">
             {banner.type === "success" ? (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
             ) : (
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             )}
@@ -437,8 +568,8 @@ export function TutorDashboard() {
           <button
             type="button"
             onClick={() => setBanner(null)}
-            aria-label="Chiudi avviso"
-            className="text-current opacity-60 hover:opacity-100"
+            aria-label="Chiudi notifica"
+            className="rounded-full p-1 opacity-65 transition hover:opacity-100"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -455,587 +586,664 @@ export function TutorDashboard() {
         />
       )}
 
-      {/* KPI Cards */}
-      {selectedTutor && (
-        <section aria-label="Metriche tutor" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <div className="rounded-2xl border border-[#D5DAE8] bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-              <span>Slot disponibili</span>
-              <Clock className="h-4 w-4 text-[#16246B]" aria-hidden="true" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
-              {selectedTutor.available_slots}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#D5DAE8] bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-              <span>Lezioni confermate</span>
-              <Users className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
-              {selectedTutor.confirmed_bookings}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#D5DAE8] bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-              <span>Incasso confermato</span>
-              <Euro className="h-4 w-4 text-amber-600" aria-hidden="true" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
-              {formatEur(selectedTutor.total_revenue_cents)}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#D5DAE8] bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-              <span>Integrazioni</span>
-              <CheckCircle2 className="h-4 w-4 text-sky-600" aria-hidden="true" />
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5 text-xs font-semibold">
-              <span
-                className={`rounded-md px-2 py-0.5 ${
-                  selectedTutor.google_connected
-                    ? "bg-emerald-50 text-emerald-700"
-                    : "bg-slate-100 text-slate-600"
+      {/* =========================================================
+          3. MAIN 2-COLUMN OPERATE WORKSPACE
+         ========================================================= */}
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+        {/* LEFT COLUMN (7 cols): Tabbed Agenda & Bookings */}
+        <section className="space-y-4 lg:col-span-7">
+          {/* Clean Segmented Tabs + Refresh */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="tablist"
+              aria-label="Sezioni agenda tutor"
+              className="inline-flex rounded-full bg-[#F2F4FB] p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "slots"}
+                onClick={() => setActiveTab("slots")}
+                className={`tabular-nums min-h-10 rounded-full px-4 text-sm font-medium transition ${
+                  activeTab === "slots"
+                    ? "bg-white font-semibold text-[#151A30] shadow-xs"
+                    : "text-[#5A607A] hover:text-[#151A30]"
                 }`}
               >
-                Calendar {selectedTutor.google_connected ? "ON" : "OFF"}
-              </span>
-              <span
-                className={`rounded-md px-2 py-0.5 ${
-                  selectedTutor.telegram_connected
-                    ? "bg-sky-50 text-sky-700"
-                    : "bg-slate-100 text-slate-600"
+                Slot pubblicati ({slots.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "bookings"}
+                onClick={() => setActiveTab("bookings")}
+                className={`tabular-nums min-h-10 rounded-full px-4 text-sm font-medium transition ${
+                  activeTab === "bookings"
+                    ? "bg-white font-semibold text-[#151A30] shadow-xs"
+                    : "text-[#5A607A] hover:text-[#151A30]"
                 }`}
               >
-                Telegram {selectedTutor.telegram_connected ? "ON" : "OFF"}
-              </span>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Main 2-Column Workspace: Create Slot + Integrations */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Publish New Slot Form */}
-        <section className="rounded-2xl border border-[#D5DAE8] bg-white p-6 shadow-xs lg:col-span-7">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-            <Plus className="h-5 w-5 text-[#16246B]" aria-hidden="true" />
-            Pubblica un nuovo slot
-          </h2>
-          <p className="mt-0.5 text-sm text-slate-600">
-            Apparirà subito nella bacheca studenti e sarà protetto da lock transazionale.
-          </p>
-
-          <form onSubmit={handleCreateSlot} className="mt-5 space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="slot-subject" className="mb-1 block text-sm font-semibold text-slate-800">
-                  Materia <span aria-hidden="true" className="text-red-600">*</span>
-                </label>
-                <input
-                  id="slot-subject"
-                  type="text"
-                  required
-                  minLength={2}
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  placeholder="Es. Analisi Matematica 1"
-                  className="field-input min-h-12 w-full rounded-xl border border-slate-300 px-3.5 py-2"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="slot-price" className="mb-1 block text-sm font-semibold text-slate-800">
-                  Prezzo (€) <span aria-hidden="true" className="text-red-600">*</span>
-                </label>
-                <input
-                  id="slot-price"
-                  type="number"
-                  min={1}
-                  max={500}
-                  step="0.50"
-                  required
-                  value={priceEur}
-                  onChange={(e) => setPriceEur(e.target.value)}
-                  className="field-input min-h-12 w-full rounded-xl border border-slate-300 px-3.5 py-2"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="slot-title" className="mb-1 block text-sm font-semibold text-slate-800">
-                Argomento / descrizione breve
-              </label>
-              <input
-                id="slot-title"
-                type="text"
-                maxLength={180}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Es. Ripasso integrali, limiti notevoli ed esercizi d'esame"
-                className="min-h-12 w-full rounded-xl border border-slate-300 px-3.5 py-2"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="slot-date" className="mb-1 block text-sm font-semibold text-slate-800">
-                  Data <span aria-hidden="true" className="text-red-600">*</span>
-                </label>
-                <input
-                  id="slot-date"
-                  type="date"
-                  required
-                  value={dateStr}
-                  onChange={(e) => setDateStr(e.target.value)}
-                  className="min-h-12 w-full rounded-xl border border-slate-300 px-3.5 py-2"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="slot-time" className="mb-1 block text-sm font-semibold text-slate-800">
-                  Ora di inizio <span aria-hidden="true" className="text-red-600">*</span>
-                </label>
-                <input
-                  id="slot-time"
-                  type="time"
-                  required
-                  value={startTimeStr}
-                  onChange={(e) => setStartTimeStr(e.target.value)}
-                  className="min-h-12 w-full rounded-xl border border-slate-300 px-3.5 py-2"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <fieldset>
-                <legend className="mb-1.5 text-sm font-semibold text-slate-800">Durata</legend>
-                <div className="flex gap-2">
-                  {[30, 60, 90].map((m) => (
-                    <label
-                      key={m}
-                      className={`flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border text-sm font-semibold transition ${
-                        durationMin === m
-                          ? "border-[#16246B] bg-[#EAEFFC] text-[#16246B]"
-                          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="duration"
-                        value={m}
-                        checked={durationMin === m}
-                        onChange={() => setDurationMin(m)}
-                        className="visually-hidden"
-                      />
-                      {m} min
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-
-              <fieldset>
-                <legend className="mb-1.5 text-sm font-semibold text-slate-800">Modalità</legend>
-                <div className="flex gap-2">
-                  {(
-                    [
-                      { id: "ONLINE", label: "Online" },
-                      { id: "IN_PERSON", label: "In presenza" },
-                    ] as const
-                  ).map((opt) => (
-                    <label
-                      key={opt.id}
-                      className={`flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border text-sm font-semibold transition ${
-                        mode === opt.id
-                          ? "border-[#16246B] bg-[#EAEFFC] text-[#16246B]"
-                          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="mode"
-                        value={opt.id}
-                        checked={mode === opt.id}
-                        onChange={() => setMode(opt.id)}
-                        className="visually-hidden"
-                      />
-                      {opt.label}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            </div>
-
-            <div>
-              <label htmlFor="slot-location" className="mb-1 block text-sm font-semibold text-slate-800">
-                Luogo o link videochiamata <span className="font-normal text-slate-500">(opzionale)</span>
-              </label>
-              <input
-                id="slot-location"
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder={
-                  mode === "ONLINE"
-                    ? "Google Meet (link automatico dopo conferma)"
-                    : "Es. Biblioteca Matematica — Sapienza"
-                }
-                className="min-h-12 w-full rounded-xl border border-slate-300 px-3.5 py-2"
-              />
+                Prenotazioni ({bookings.length})
+              </button>
             </div>
 
             <button
-              type="submit"
-              disabled={creatingSlot}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#16246B] px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#121D57] disabled:opacity-60"
+              type="button"
+              onClick={() => {
+                if (selectedTutorId) {
+                  void Promise.all([
+                    loadTutorData(selectedTutorId),
+                    loadTutorsAndHealth(selectedTutorId),
+                  ]);
+                }
+              }}
+              disabled={refreshing}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-[#5A607A] transition hover:bg-[#F2F4FB] hover:text-[#151A30] disabled:opacity-50"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              {creatingSlot ? "Pubblicazione in corso..." : "Pubblica slot"}
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              Aggiorna
             </button>
-          </form>
+          </div>
+
+          {/* TAB 1: PUBLISHED SLOTS */}
+          {activeTab === "slots" && (
+            <div className="overflow-hidden rounded-3xl border border-[#DFE2EC] bg-white">
+              {slots.length === 0 ? (
+                <div className="p-10 text-center">
+                  <p className="text-base font-semibold text-[#151A30]">
+                    Nessuno slot ancora in calendario
+                  </p>
+                  <p className="mx-auto mt-1 max-w-sm text-sm text-[#5A607A]">
+                    Pubblica il tuo primo orario nel pannello a destra: apparirà subito nella
+                    ricerca degli studenti.
+                  </p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-[#DFE2EC]">
+                  {slots.map((s) => {
+                    const tile = getDateTileParts(s.start_time);
+                    const duration = getDurationMinutes(s.start_time, s.end_time);
+                    const isDeleting = deletingSlotId === s.id;
+                    return (
+                      <li
+                        key={s.id}
+                        className="flex flex-col justify-between gap-4 p-4 transition hover:bg-[#F9FAFE] sm:flex-row sm:items-center sm:px-5"
+                      >
+                        <div className="flex items-start gap-4">
+                          {/* Compact Date Tile */}
+                          <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-[#F2F4FB] py-2 text-center">
+                            <span className="text-[11px] font-semibold text-[#5A607A] capitalize">
+                              {tile.weekday}
+                            </span>
+                            <span className="tabular-nums text-lg leading-tight font-bold text-[#151A30]">
+                              {tile.day}
+                            </span>
+                            <span className="text-[11px] text-[#5A607A] capitalize">
+                              {tile.month}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-[15px] font-semibold text-[#151A30]">
+                                {s.subject}
+                              </p>
+                              <span
+                                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                  s.status === "AVAILABLE"
+                                    ? "bg-emerald-50 text-emerald-800"
+                                    : s.status === "BOOKED"
+                                    ? "bg-[#E8EDFC] text-[#1F3FAE]"
+                                    : "bg-amber-50 text-amber-800"
+                                }`}
+                              >
+                                {s.status === "AVAILABLE"
+                                  ? "Disponibile"
+                                  : s.status === "BOOKED"
+                                  ? "Prenotato"
+                                  : s.status === "HELD"
+                                  ? "In pagamento"
+                                  : "Annullato"}
+                              </span>
+                            </div>
+
+                            {s.title && (
+                              <p className="text-sm text-[#5A607A]">{s.title}</p>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5A607A]">
+                              <span className="tabular-nums inline-flex items-center gap-1 font-medium text-[#151A30]">
+                                <Clock className="h-3.5 w-3.5 text-[#5A607A]" aria-hidden="true" />
+                                {formatSlotTime(s.start_time)} – {formatSlotTime(s.end_time)} ({duration}m)
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                {s.mode === "ONLINE" ? (
+                                  <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                                ) : (
+                                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                                {s.mode === "ONLINE" ? "Online" : s.location}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 sm:shrink-0 sm:justify-end">
+                          <span className="tabular-nums text-base font-bold text-[#151A30]">
+                            {formatEur(s.price_cents)}
+                          </span>
+
+                          {s.status !== "BOOKED" ? (
+                            <button
+                              type="button"
+                              disabled={isDeleting}
+                              onClick={() => handleDeleteSlot(s.id)}
+                              aria-label={`Elimina slot di ${s.subject} del ${formatSlotDate(s.start_time)}`}
+                              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#5A607A] transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          ) : (
+                            <span
+                              title="Slot già pagato e confermato"
+                              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#E8EDFC] text-[#1F3FAE]"
+                            >
+                              <Check className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: RECEIVED BOOKINGS */}
+          {activeTab === "bookings" && (
+            <div className="overflow-hidden rounded-3xl border border-[#DFE2EC] bg-white">
+              {bookings.length === 0 ? (
+                <div className="p-10 text-center">
+                  <p className="text-base font-semibold text-[#151A30]">
+                    Nessuna prenotazione ricevuta finora
+                  </p>
+                  <p className="mx-auto mt-1 max-w-sm text-sm text-[#5A607A]">
+                    Appena uno studente completa il pagamento su Stripe, la lezione apparirà qui con
+                    link Calendar e pulsante per il promemoria Telegram.
+                  </p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-[#DFE2EC]">
+                  {bookings.map((b) => {
+                    const isSending = sendingReminderId === b.id;
+                    return (
+                      <li
+                        key={b.id}
+                        className="flex flex-col gap-4 p-4 transition hover:bg-[#F9FAFE] sm:px-5"
+                      >
+                        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                          <div className="flex items-start gap-3.5">
+                            <span
+                              aria-hidden="true"
+                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E8EDFC] text-xs font-bold text-[#1F3FAE]"
+                            >
+                              {getInitials(b.student_name)}
+                            </span>
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-semibold text-[#151A30]">
+                                  {b.student_name}
+                                </p>
+                                <span
+                                  className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                    b.status === "CONFIRMED"
+                                      ? "bg-emerald-50 text-emerald-800"
+                                      : b.status === "PAYMENT_FAILED"
+                                      ? "bg-rose-50 text-rose-800"
+                                      : "bg-amber-50 text-amber-800"
+                                  }`}
+                                >
+                                  {b.status === "CONFIRMED"
+                                    ? "Confermata"
+                                    : b.status === "PAYMENT_FAILED"
+                                    ? "Carta rifiutata"
+                                    : b.status === "PENDING_PAYMENT"
+                                    ? "In pagamento"
+                                    : b.status}
+                                </span>
+                              </div>
+                              <p className="text-xs text-[#5A607A]">{b.student_email}</p>
+                              <p className="tabular-nums pt-1 text-sm font-medium text-[#151A30]">
+                                {b.subject} ·{" "}
+                                <span className="font-normal text-[#5A607A] capitalize">
+                                  {formatSlotRange(b.start_time, b.end_time)}
+                                </span>
+                              </p>
+                              {b.student_notes && (
+                                <p className="mt-1 rounded-xl bg-[#F2F4FB] px-3 py-1.5 text-xs text-[#383F5B]">
+                                  {b.student_notes}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-end">
+                            <span className="tabular-nums text-base font-bold text-[#151A30]">
+                              {formatEur(b.amount_cents)}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {b.google_event_link && (
+                                <a
+                                  href={b.google_event_link}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[#E8EDFC] px-3 text-xs font-semibold text-[#1F3FAE] hover:bg-[#D8E1FA]"
+                                >
+                                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Evento
+                                </a>
+                              )}
+                              {b.status === "CONFIRMED" && (
+                                <button
+                                  type="button"
+                                  disabled={isSending}
+                                  onClick={() => handleSendReminder(b.id)}
+                                  className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[#DFE2EC] bg-white px-3 text-xs font-semibold text-[#151A30] transition hover:border-[#1F3FAE] hover:text-[#1F3FAE] disabled:opacity-50"
+                                >
+                                  <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                                  {isSending
+                                    ? "Invio..."
+                                    : b.reminder_sent_at
+                                    ? "Re-invia"
+                                    : "Promemoria"}
+                                </button>
+                              )}
+                              <Link
+                                href={`/booking/${b.id}`}
+                                className="inline-flex min-h-9 items-center rounded-full px-3 text-xs font-semibold text-[#5A607A] hover:bg-[#F2F4FB] hover:text-[#151A30]"
+                              >
+                                Dettagli
+                              </Link>
+                            </div>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
         </section>
 
-        {/* Integrations Panel (Google Calendar + Telegram Bot) */}
-        <aside className="space-y-4 lg:col-span-5">
-          {/* Google Calendar Integration */}
-          <section className="rounded-2xl border border-[#D5DAE8] bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                <Calendar className="h-5 w-5 text-[#16246B]" aria-hidden="true" />
-                Sync Google Calendar
-              </h2>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                  selectedTutor?.google_connected
-                    ? "bg-emerald-50 text-emerald-700"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {selectedTutor?.google_connected ? "Collegato" : "Non collegato"}
-              </span>
-            </div>
-            <p className="mt-2 text-sm text-slate-600">
-              Collega il calendario Google del tutor: appena uno studente paga, l&apos;evento viene
-              creato automaticamente con invito email.
-            </p>
-            {selectedTutor && (
-              <a
-                href={`/api/google/auth?tutorId=${encodeURIComponent(selectedTutor.id)}`}
-                className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#C3CEF0] bg-[#EAEFFC] px-4 text-sm font-semibold text-[#16246B] hover:bg-[#DCE3F8]"
-              >
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                {selectedTutor.google_connected
-                  ? "Ricollega Google Calendar"
-                  : "Collega Google Calendar"}
-              </a>
-            )}
-          </section>
-
-          {/* Telegram Bot Integration */}
-          <section className="rounded-2xl border border-[#D5DAE8] bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                <Send className="h-5 w-5 text-sky-600" aria-hidden="true" />
-                Notifiche Bot Telegram
-              </h2>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                  selectedTutor?.telegram_connected
-                    ? "bg-emerald-50 text-emerald-700"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {selectedTutor?.telegram_connected ? "Collegato" : "Da collegare"}
-              </span>
-            </div>
-            <p className="mt-2 text-sm text-slate-600">
-              Ricevi avvisi istantanei su Telegram per ogni prenotazione pagata e i promemoria prima
-              della lezione.
+        {/* RIGHT COLUMN (5 cols, sticky): Slot Composer + Compact Automations */}
+        <aside className="space-y-6 lg:sticky lg:top-24 lg:col-span-5">
+          {/* Quick Slot Composer */}
+          <section className="rounded-3xl bg-[#F2F4FB] p-6">
+            <h2 className="text-lg font-bold text-[#151A30]">Pubblica un nuovo slot</h2>
+            <p className="mt-0.5 text-pretty text-sm text-[#5A607A]">
+              Disponibile subito per la prenotazione con blocco anti&nbsp;double-booking.
             </p>
 
-            <div className="mt-4 space-y-2.5">
-              {tutorTelegramDeepLink && (
-                <div className="flex gap-2">
-                  <a
-                    href={tutorTelegramDeepLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 text-sm font-semibold text-white hover:bg-sky-700"
-                  >
-                    <Send className="h-4 w-4" aria-hidden="true" />
-                    Collega via Bot
-                  </a>
+            {/* Quick Subject Presets from Tutor's Subjects */}
+            {selectedTutor && selectedTutor.subjects.length > 0 && (
+              <div className="mt-4 flex flex-wrap gap-1.5" aria-label="Materie rapide">
+                {selectedTutor.subjects.map((subj) => (
                   <button
+                    key={subj}
                     type="button"
-                    onClick={handlePollTelegram}
-                    disabled={busyIntegration}
-                    title="Sincronizza bot in locale"
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 px-3 text-slate-700 hover:bg-slate-50"
+                    onClick={() => setSubject(subj)}
+                    className={`min-h-8 rounded-full px-3 text-xs font-medium transition ${
+                      subject === subj
+                        ? "bg-[#1F3FAE] text-white"
+                        : "bg-white text-[#151A30] ring-1 ring-[#DFE2EC] hover:ring-[#1F3FAE]"
+                    }`}
                   >
-                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                    {subj}
                   </button>
-                </div>
-              )}
+                ))}
+              </div>
+            )}
 
-              <form onSubmit={handleLinkTutorTelegram} className="flex gap-2">
-                <label htmlFor="tutor-tg-id" className="visually-hidden">
-                  Telegram Chat ID del tutor
+            <form onSubmit={handleCreateSlot} className="mt-4 space-y-3.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label htmlFor="slot-subject" className="mb-1 block text-xs font-semibold text-[#151A30]">
+                    Materia <span aria-hidden="true" className="text-[#B8332A]">*</span>
+                  </label>
+                  <input
+                    id="slot-subject"
+                    type="text"
+                    required
+                    minLength={2}
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder="Es. Analisi Matematica 1"
+                    className="field-input min-h-11 w-full rounded-xl border border-[#D4D8E6] bg-white px-3.5 text-sm text-[#151A30]"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="slot-price" className="mb-1 block text-xs font-semibold text-[#151A30]">
+                    Prezzo (€) <span aria-hidden="true" className="text-[#B8332A]">*</span>
+                  </label>
+                  <input
+                    id="slot-price"
+                    type="number"
+                    min={1}
+                    max={500}
+                    step="0.50"
+                    required
+                    value={priceEur}
+                    onChange={(e) => setPriceEur(e.target.value)}
+                    className="field-input tabular-nums min-h-11 w-full rounded-xl border border-[#D4D8E6] bg-white px-3 text-sm text-[#151A30]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="slot-title" className="mb-1 block text-xs font-semibold text-[#151A30]">
+                  Argomento o traccia d&apos;esame
                 </label>
                 <input
-                  id="tutor-tg-id"
+                  id="slot-title"
                   type="text"
-                  placeholder="Oppure inserisci Chat ID Telegram"
-                  value={tutorChatId}
-                  onChange={(e) => setTutorChatId(e.target.value)}
-                  className="min-h-10 flex-1 rounded-xl border border-slate-300 px-3 text-sm"
+                  maxLength={180}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Es. Ripasso integrali e simulazione scritto"
+                  className="min-h-11 w-full rounded-xl border border-[#D4D8E6] bg-white px-3.5 text-sm text-[#151A30] placeholder:text-[#5A607A]"
                 />
-                <button
-                  type="submit"
-                  disabled={busyIntegration || !tutorChatId.trim()}
-                  className="min-h-10 rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
-                >
-                  Salva
-                </button>
-              </form>
-            </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="slot-date" className="mb-1 block text-xs font-semibold text-[#151A30]">
+                    Data <span aria-hidden="true" className="text-[#B8332A]">*</span>
+                  </label>
+                  <input
+                    id="slot-date"
+                    type="date"
+                    required
+                    value={dateStr}
+                    onChange={(e) => setDateStr(e.target.value)}
+                    className="tabular-nums min-h-11 w-full rounded-xl border border-[#D4D8E6] bg-white px-3 text-sm text-[#151A30]"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="slot-time" className="mb-1 block text-xs font-semibold text-[#151A30]">
+                    Ora inizio <span aria-hidden="true" className="text-[#B8332A]">*</span>
+                  </label>
+                  <input
+                    id="slot-time"
+                    type="time"
+                    required
+                    value={startTimeStr}
+                    onChange={(e) => setStartTimeStr(e.target.value)}
+                    className="tabular-nums min-h-11 w-full rounded-xl border border-[#D4D8E6] bg-white px-3 text-sm text-[#151A30]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <fieldset>
+                  <legend className="mb-1 text-xs font-semibold text-[#151A30]">Durata</legend>
+                  <div className="grid grid-cols-3 gap-1 rounded-xl bg-white p-1 ring-1 ring-[#D4D8E6]">
+                    {[30, 60, 90].map((m) => (
+                      <label
+                        key={m}
+                        className={`tabular-nums flex min-h-9 cursor-pointer items-center justify-center rounded-lg text-xs font-semibold transition ${
+                          durationMin === m
+                            ? "bg-[#1F3FAE] text-white"
+                            : "text-[#5A607A] hover:text-[#151A30]"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="duration"
+                          value={m}
+                          checked={durationMin === m}
+                          onChange={() => setDurationMin(m)}
+                          className="visually-hidden"
+                        />
+                        {m}m
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+
+                <fieldset>
+                  <legend className="mb-1 text-xs font-semibold text-[#151A30]">Modalità</legend>
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-white p-1 ring-1 ring-[#D4D8E6]">
+                    {(
+                      [
+                        { id: "ONLINE", label: "Online" },
+                        { id: "IN_PERSON", label: "Presenza" },
+                      ] as const
+                    ).map((opt) => (
+                      <label
+                        key={opt.id}
+                        className={`flex min-h-9 cursor-pointer items-center justify-center rounded-lg text-xs font-semibold transition ${
+                          mode === opt.id
+                            ? "bg-[#1F3FAE] text-white"
+                            : "text-[#5A607A] hover:text-[#151A30]"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="mode"
+                          value={opt.id}
+                          checked={mode === opt.id}
+                          onChange={() => setMode(opt.id)}
+                          className="visually-hidden"
+                        />
+                        {opt.label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              </div>
+
+              <div>
+                <label htmlFor="slot-location" className="mb-1 block text-xs font-semibold text-[#151A30]">
+                  Luogo o link stanza <span className="font-normal text-[#5A607A]">(opzionale)</span>
+                </label>
+                <input
+                  id="slot-location"
+                  type="text"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder={
+                    mode === "ONLINE"
+                      ? "Google Meet (link automatico dopo conferma)"
+                      : "Es. Biblioteca Matematica, Sapienza"
+                  }
+                  className="min-h-11 w-full rounded-xl border border-[#D4D8E6] bg-white px-3.5 text-sm text-[#151A30] placeholder:text-[#5A607A]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={creatingSlot}
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1F3FAE] px-5 text-sm font-semibold text-white transition hover:bg-[#18338F] disabled:opacity-60"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {creatingSlot ? "Pubblicazione in corso..." : "Pubblica slot"}
+              </button>
+            </form>
           </section>
 
-          {/* Environment Status Overview */}
-          {health && (
-            <section className="rounded-2xl border border-[#D5DAE8] bg-slate-50 p-4 text-xs text-slate-600">
-              <p className="font-bold text-slate-800">Stato ambiente</p>
-              <ul className="mt-2 space-y-1">
-                <li>
-                  • Stripe:{" "}
-                  <strong className="text-slate-900">
-                    {health.integrations.stripe === "stripe_test"
-                      ? "Stripe Test Mode attivo"
-                      : "Simulatore locale (aggiungi STRIPE_SECRET_KEY)"}
-                  </strong>
-                </li>
-                <li>
-                  • Telegram Bot:{" "}
-                  <strong className="text-slate-900">
-                    {health.integrations.telegram
-                      ? `Attivo (@${health.integrations.telegramBotUsername ?? "bot"})`
-                      : "In attesa di TELEGRAM_BOT_TOKEN"}
-                  </strong>
-                </li>
-                <li>
-                  • Google OAuth:{" "}
-                  <strong className="text-slate-900">
-                    {health.integrations.googleCalendar
-                      ? "Configurato"
-                      : "In attesa di GOOGLE_CLIENT_ID"}
-                  </strong>
-                </li>
-              </ul>
-            </section>
-          )}
+          {/* Compact Automations Panel (Google Calendar + Telegram Bot) */}
+          <section className="overflow-hidden rounded-3xl border border-[#DFE2EC] bg-white">
+            <div className="border-b border-[#DFE2EC] px-5 py-4">
+              <h2 className="text-sm font-bold text-[#151A30]">Automazioni collegate</h2>
+              <p className="mt-0.5 text-xs text-[#5A607A]">
+                Sincronizza calendario e notifiche istantanee sulle prenotazioni.
+              </p>
+            </div>
+
+            <div className="divide-y divide-[#DFE2EC]">
+              {/* Row 1: Google Calendar */}
+              <div className="flex items-center justify-between gap-4 px-5 py-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="h-4 w-4 text-[#1F3FAE]" aria-hidden="true" />
+                    <span className="text-sm font-semibold text-[#151A30]">Google Calendar</span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        selectedTutor?.google_connected
+                          ? "bg-emerald-50 text-emerald-800"
+                          : "bg-[#F2F4FB] text-[#5A607A]"
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          selectedTutor?.google_connected ? "bg-emerald-600" : "bg-[#9AA0B8]"
+                        }`}
+                      />
+                      {selectedTutor?.google_connected ? "Attivo" : "Off"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-[#5A607A]">
+                    Crea eventi automatici con invito allo studente.
+                  </p>
+                </div>
+
+                {selectedTutor && (
+                  <a
+                    href={`/api/google/auth?tutorId=${encodeURIComponent(selectedTutor.id)}`}
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#DFE2EC] bg-white px-4 text-xs font-semibold text-[#151A30] transition hover:border-[#1F3FAE] hover:text-[#1F3FAE]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    {selectedTutor.google_connected ? "Ricollega" : "Collega"}
+                  </a>
+                )}
+              </div>
+
+              {/* Row 2: Telegram Bot */}
+              <div className="space-y-3 px-5 py-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Send className="h-4 w-4 text-[#1F3FAE]" aria-hidden="true" />
+                      <span className="text-sm font-semibold text-[#151A30]">
+                        Telegram {botUsername ? `@${botUsername}` : ""}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          selectedTutor?.telegram_connected
+                            ? "bg-emerald-50 text-emerald-800"
+                            : "bg-[#F2F4FB] text-[#5A607A]"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            selectedTutor?.telegram_connected ? "bg-emerald-600" : "bg-[#9AA0B8]"
+                          }`}
+                        />
+                        {selectedTutor?.telegram_connected ? "Attivo" : "Off"}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#5A607A]">
+                      Avvisi istantanei alla prenotazione e promemoria.
+                    </p>
+                  </div>
+
+                  {tutorTelegramDeepLink && (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <a
+                        href={tutorTelegramDeepLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#E8EDFC] px-4 text-xs font-semibold text-[#1F3FAE] transition hover:bg-[#D8E1FA]"
+                      >
+                        Collega bot
+                      </a>
+                      <button
+                        type="button"
+                        onClick={handlePollTelegram}
+                        disabled={busyIntegration}
+                        title="Sincronizza collegamento Telegram"
+                        aria-label="Sincronizza collegamento Telegram"
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#DFE2EC] text-[#5A607A] hover:border-[#1F3FAE] hover:text-[#1F3FAE]"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Progressive Disclosure for manual Chat ID */}
+                <details className="text-xs text-[#5A607A]">
+                  <summary className="cursor-pointer font-medium hover:text-[#151A30]">
+                    Inserisci Chat ID manualmente
+                  </summary>
+                  <form onSubmit={handleLinkTutorTelegram} className="mt-2.5 flex gap-2">
+                    <label htmlFor="tutor-tg-id" className="visually-hidden">
+                      Chat ID Telegram del tutor
+                    </label>
+                    <input
+                      id="tutor-tg-id"
+                      type="text"
+                      placeholder="Es. 123456789"
+                      value={tutorChatId}
+                      onChange={(e) => setTutorChatId(e.target.value)}
+                      className="min-h-10 flex-1 rounded-xl border border-[#D4D8E6] bg-[#F9FAFE] px-3 text-sm text-[#151A30]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={busyIntegration || !tutorChatId.trim()}
+                      className="min-h-10 rounded-full bg-[#151A30] px-4 text-xs font-semibold text-white hover:bg-[#1F3FAE] disabled:opacity-45"
+                    >
+                      Salva
+                    </button>
+                  </form>
+                </details>
+              </div>
+            </div>
+          </section>
         </aside>
       </div>
 
-      {/* Published Slots Table */}
-      <section className="rounded-2xl border border-[#D5DAE8] bg-white p-6 shadow-xs">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-slate-900">
-            I tuoi slot pubblicati ({slots.length})
-          </h2>
-          <button
-            type="button"
-            onClick={() => void loadTutorData(selectedTutorId)}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#D5DAE8] px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Aggiorna
-          </button>
-        </div>
-
-        {slots.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">
-            Nessuno slot pubblicato ancora. Usa il modulo sopra per creare il primo!
-          </p>
-        ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#D5DAE8] text-xs font-semibold text-slate-500 uppercase">
-                  <th className="py-2.5 pr-4">Materia & Argomento</th>
-                  <th className="py-2.5 pr-4">Data e ora</th>
-                  <th className="py-2.5 pr-4">Prezzo</th>
-                  <th className="py-2.5 pr-4">Stato</th>
-                  <th className="py-2.5 text-right">Azioni</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {slots.map((s) => (
-                  <tr key={s.id}>
-                    <td className="py-3 pr-4">
-                      <p className="font-semibold text-slate-900">{s.subject}</p>
-                      <p className="text-xs text-slate-500">{s.title || s.location}</p>
-                    </td>
-                    <td className="py-3 pr-4 text-slate-700 capitalize">
-                      {formatSlotRange(s.start_time, s.end_time)}
-                    </td>
-                    <td className="py-3 pr-4 font-semibold text-slate-900">
-                      {formatEur(s.price_cents)}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          s.status === "AVAILABLE"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : s.status === "BOOKED"
-                            ? "bg-[#EAEFFC] text-[#16246B]"
-                            : "bg-amber-50 text-amber-800"
-                        }`}
-                      >
-                        {s.status === "AVAILABLE"
-                          ? "Disponibile"
-                          : s.status === "BOOKED"
-                          ? "Prenotato"
-                          : s.status === "HELD"
-                          ? "In pagamento"
-                          : "Annullato"}
-                      </span>
-                    </td>
-                    <td className="py-3 text-right">
-                      {s.status !== "BOOKED" ? (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteSlot(s.id)}
-                          aria-label={`Elimina slot ${s.subject}`}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          Elimina
-                        </button>
-                      ) : (
-                        <span className="text-xs text-slate-400">Bloccato</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* Bookings & Reminders Table */}
-      <section className="rounded-2xl border border-[#D5DAE8] bg-white p-6 shadow-xs">
-        <h2 className="text-lg font-bold text-slate-900">
-          Prenotazioni ricevute ({bookings.length})
-        </h2>
-
-        {bookings.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">
-            Nessuna prenotazione ricevuta ancora per questo tutor.
-          </p>
-        ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#D5DAE8] text-xs font-semibold text-slate-500 uppercase">
-                  <th className="py-2.5 pr-4">Studente</th>
-                  <th className="py-2.5 pr-4">Lezione</th>
-                  <th className="py-2.5 pr-4">Importo</th>
-                  <th className="py-2.5 pr-4">Stato</th>
-                  <th className="py-2.5 text-right">Promemoria & Dettagli</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {bookings.map((b) => (
-                  <tr key={b.id}>
-                    <td className="py-3 pr-4">
-                      <p className="font-semibold text-slate-900">{b.student_name}</p>
-                      <p className="text-xs text-slate-500">{b.student_email}</p>
-                    </td>
-                    <td className="py-3 pr-4">
-                      <p className="font-medium text-slate-900">{b.subject}</p>
-                      <p className="text-xs text-slate-500 capitalize">
-                        {formatSlotRange(b.start_time, b.end_time)}
-                      </p>
-                    </td>
-                    <td className="py-3 pr-4 font-semibold text-slate-900">
-                      {formatEur(b.amount_cents)}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          b.status === "CONFIRMED"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : b.status === "PAYMENT_FAILED"
-                            ? "bg-rose-50 text-rose-700"
-                            : "bg-amber-50 text-amber-800"
-                        }`}
-                      >
-                        {b.status === "CONFIRMED"
-                          ? "Confermata"
-                          : b.status === "PAYMENT_FAILED"
-                          ? "Carta rifiutata"
-                          : b.status === "PENDING_PAYMENT"
-                          ? "In attesa"
-                          : b.status}
-                      </span>
-                    </td>
-                    <td className="py-3 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        {b.status === "CONFIRMED" && (
-                          <button
-                            type="button"
-                            disabled={busyIntegration}
-                            onClick={() => handleSendReminder(b.id)}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 text-xs font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-50"
-                          >
-                            <Bell className="h-3.5 w-3.5" aria-hidden="true" />
-                            {b.reminder_sent_at ? "Re-invia" : "Invia promemoria"}
-                          </button>
-                        )}
-                        <Link
-                          href={`/booking/${b.id}`}
-                          className="inline-flex min-h-9 items-center rounded-lg border border-[#D5DAE8] px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                        >
-                          Apri
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* Native <dialog> to create a new tutor */}
+      {/* =========================================================
+          NATIVE <dialog> FOR CREATING A NEW TUTOR
+         ========================================================= */}
       <dialog
         ref={newTutorDialogRef}
         aria-labelledby="new-tutor-title"
         {...({ closedby: "any" } as Record<string, string>)}
       >
-        <div className="rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="rounded-3xl border border-[#DFE2EC] bg-white p-6 shadow-2xl sm:p-7">
           <div className="flex items-start justify-between gap-4">
-            <h1 id="new-tutor-title" className="text-lg font-bold text-slate-900">
-              Crea profilo tutor
-            </h1>
+            <div>
+              <h1 id="new-tutor-title" className="font-editorial text-2xl text-[#151A30]">
+                Nuovo profilo tutor
+              </h1>
+              <p className="mt-0.5 text-sm text-[#5A607A]">
+                Aggiungi uno studente tutor per pubblicare subito nuovi slot.
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => newTutorDialogRef.current?.close()}
               aria-label="Chiudi"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-[#5A607A] hover:bg-[#F2F4FB] hover:text-[#151A30]"
             >
-              <X className="h-4 w-4" aria-hidden="true" />
+              <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
 
-          <form onSubmit={handleCreateTutor} className="mt-4 space-y-4">
+          <form onSubmit={handleCreateTutor} className="mt-5 space-y-4">
             <div>
-              <label htmlFor="nt-name" className="mb-1 block text-sm font-semibold text-slate-800">
-                Nome e cognome *
+              <label htmlFor="nt-name" className="mb-1 block text-sm font-medium text-[#151A30]">
+                Nome e cognome <span aria-hidden="true" className="text-[#B8332A]">*</span>
               </label>
               <input
                 id="nt-name"
@@ -1044,28 +1252,30 @@ export function TutorDashboard() {
                 minLength={2}
                 value={newTutorName}
                 onChange={(e) => setNewTutorName(e.target.value)}
-                placeholder="Es. Matteo Rossi"
-                className="field-input min-h-12 w-full rounded-xl border border-slate-300 px-3.5"
+                placeholder="Matteo Rossi"
+                className="field-input min-h-12 w-full rounded-xl border border-[#D4D8E6] px-3.5 text-[#151A30]"
               />
             </div>
 
             <div>
-              <label htmlFor="nt-email" className="mb-1 block text-sm font-semibold text-slate-800">
-                Email *
+              <label htmlFor="nt-email" className="mb-1 block text-sm font-medium text-[#151A30]">
+                Email universitaria <span aria-hidden="true" className="text-[#B8332A]">*</span>
               </label>
               <input
                 id="nt-email"
                 type="email"
                 required
+                autoCorrect="off"
+                autoCapitalize="none"
                 value={newTutorEmail}
                 onChange={(e) => setNewTutorEmail(e.target.value)}
                 placeholder="matteo.rossi@studenti.uniroma1.it"
-                className="field-input min-h-12 w-full rounded-xl border border-slate-300 px-3.5"
+                className="field-input min-h-12 w-full rounded-xl border border-[#D4D8E6] px-3.5 text-[#151A30]"
               />
             </div>
 
             <div>
-              <label htmlFor="nt-degree" className="mb-1 block text-sm font-semibold text-slate-800">
+              <label htmlFor="nt-degree" className="mb-1 block text-sm font-medium text-[#151A30]">
                 Corso di laurea
               </label>
               <input
@@ -1073,8 +1283,8 @@ export function TutorDashboard() {
                 type="text"
                 value={newTutorDegree}
                 onChange={(e) => setNewTutorDegree(e.target.value)}
-                placeholder="Es. Ingegneria Gestionale — 3° anno"
-                className="min-h-12 w-full rounded-xl border border-slate-300 px-3.5"
+                placeholder="Ingegneria Gestionale — 3° anno"
+                className="min-h-12 w-full rounded-xl border border-[#D4D8E6] px-3.5 text-[#151A30]"
               />
             </div>
 
@@ -1082,14 +1292,14 @@ export function TutorDashboard() {
               <button
                 type="button"
                 onClick={() => newTutorDialogRef.current?.close()}
-                className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700"
+                className="min-h-11 rounded-full border border-[#DFE2EC] px-5 text-sm font-medium text-[#151A30] hover:bg-[#F2F4FB]"
               >
                 Annulla
               </button>
               <button
                 type="submit"
                 disabled={creatingTutor}
-                className="min-h-11 rounded-full bg-[#16246B] px-5 text-sm font-semibold text-white hover:bg-[#121D57] disabled:opacity-50"
+                className="min-h-11 rounded-full bg-[#1F3FAE] px-6 text-sm font-semibold text-white transition hover:bg-[#18338F] disabled:opacity-50"
               >
                 {creatingTutor ? "Salvataggio..." : "Crea tutor"}
               </button>

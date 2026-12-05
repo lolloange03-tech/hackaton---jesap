@@ -271,7 +271,7 @@ export function NextLessonCard({
           </ul>
           {upcoming.length > 3 && (
             <p className="mt-1 text-xs text-slate-500">
-              e altre {upcoming.length - 3} lezioni: le trovi in &quot;Prenotazioni ricevute&quot;.
+              e altre {upcoming.length - 3} lezioni: le trovi nella scheda &quot;Prenotazioni&quot;.
             </p>
           )}
         </div>

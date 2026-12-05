@@ -133,6 +133,16 @@ export async function POST(req: Request) {
       );
     }
 
+    if (start.getTime() < Date.now()) {
+      return NextResponse.json(
+        {
+          error: "SLOT_IN_PAST",
+          message: "Non puoi pubblicare uno slot nel passato: scegli una data e un orario futuri.",
+        },
+        { status: 400 }
+      );
+    }
+
     const location =
       parsed.data.location?.trim() ||
       (mode === "ONLINE"
